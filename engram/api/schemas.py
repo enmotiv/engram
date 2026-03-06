@@ -68,7 +68,14 @@ class RetrieveRequest(BaseModel):
     max_results: int = 5
     urgency_threshold: float = 0.3
     hop_depth: int = 2
-    dimensional_cues: Optional[Dict[str, str]] = None
+    axis_cues: Optional[Dict[str, str]] = Field(
+        default=None,
+        description=(
+            "Axis-specific query vector override. "
+            "Supplied by the client. "
+            ""
+        ),
+    )
     exclude_types: Optional[List[str]] = Field(
         default=None,
         description=(
