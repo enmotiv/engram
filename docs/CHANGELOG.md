@@ -14,8 +14,15 @@ All notable changes to Engram are documented here. This project uses [Semantic V
   `DELETE /v1/admin/owners/{id}`; `tenant_id` on provision, `scope` on keys.
 - Recall results include `score` (and `owner_id` for recall across owners).
 - `scripts/check_tenant_isolation.py`: end-to-end isolation check.
+- `exclude_types` on `POST /v1/recall`: per-request type exclusion.
 
 ### Changed
+- `ENGRAM_RETRIEVAL_EXCLUDE_TAGS` is empty in `.env.example` and
+  `docker-compose.yml`, so recall excludes nothing unless the deployment or
+  the request says so. Deployments that relied on the old example value should
+  set it explicitly or send `exclude_types`.
+- Type exclusion reads the `metadata_type` column first, then legacy
+  `metadata.type`, the same as `metadata_type` filtering.
 - Row-level security now has one policy per command. Reads may span a
   tenant for tenant-scoped keys; writes are always limited to the session's
   own owner. Edges must connect memories of their own owner.

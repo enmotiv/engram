@@ -19,7 +19,13 @@ class RecallRequest(BaseModel):
     metadata_type: str | None = Field(
         default=None,
         description="Filter to only return nodes with this metadata.type value. "
-        "Overrides ENGRAM_RETRIEVAL_EXCLUDE_TAGS when set.",
+        "Overrides exclude_types when set.",
+    )
+    exclude_types: list[str] | None = Field(
+        default=None, max_length=100,
+        description="Leave out nodes whose metadata type is in this list. "
+        "When omitted, the server's ENGRAM_RETRIEVAL_EXCLUDE_TAGS applies "
+        "(empty by default). An empty list excludes nothing.",
     )
     # Phase 1: Context-scaffolded retrieval
     session_id: UUID | None = Field(

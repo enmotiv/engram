@@ -609,12 +609,14 @@ def _apply_post_filter(
     nodes_by_id: dict[UUID, MemoryNode],
     *,
     include_type: str | None = None,
+    exclude_types: list[str] | None = None,
 ) -> list[dict]:
     """Filter nodes by metadata type.
 
-    When *include_type* is set, ONLY nodes with that metadata.type are kept
-    (the global exclude list is ignored).  Otherwise the global
-    ENGRAM_RETRIEVAL_EXCLUDE_TAGS exclusion applies as before.
+    When *include_type* is set, ONLY nodes of that type are kept and no
+    exclusion applies. Otherwise nodes whose type is in *exclude_types* are
+    dropped; when *exclude_types* is None, the server's
+    ENGRAM_RETRIEVAL_EXCLUDE_TAGS (empty by default) is used instead.
     """
     tc = get_trace()
 
@@ -632,7 +634,9 @@ def _apply_post_filter(
             }
         return filtered
 
-    exclude = settings.exclude_tags_set
+    exclude = (
+        set(exclude_types) if exclude_types is not None else settings.exclude_tags_set
+    )
 
     if not exclude:
         if tc:
@@ -643,7 +647,7 @@ def _apply_post_filter(
         n
         for n in ranked
         if n["id"] in nodes_by_id
-        and nodes_by_id[n["id"]].metadata.get("type") not in exclude
+        and _node_type(nodes_by_id[n["id"]]) not in exclude
     ]
 
     if tc:
@@ -712,6 +716,7 @@ async def recall_memories(
     include_edges: bool = False,
     metadata_type: str | None = None,
     *,
+    exclude_types: list[str] | None = None,
     session_id: UUID | None = None,
     axis_weights: dict[str, float] | None = None,
     time_window_hours: int | None = None,
@@ -875,6 +880,7 @@ async def recall_memories(
         filtered = _apply_post_filter(
             ranked, nodes_by_id,
             include_type=metadata_type,
+            exclude_types=exclude_types,
         )
 
         # Min convergence filter

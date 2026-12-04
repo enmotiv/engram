@@ -20,7 +20,7 @@ class TestExcludeTagsSet:
     def test_single_tag(self, monkeypatch):
         monkeypatch.setenv("OPENROUTER_API_KEY", "test")
         monkeypatch.setenv("DATABASE_URL", "postgresql://x")
-        monkeypatch.setenv("ENGRAM_RETRIEVAL_EXCLUDE_TAGS", "entity-summary")
+        monkeypatch.setenv("ENGRAM_RETRIEVAL_EXCLUDE_TAGS", "archived-note")
 
         import importlib
 
@@ -28,7 +28,7 @@ class TestExcludeTagsSet:
         importlib.reload(engram.config)
         from engram.config import settings
 
-        assert settings.exclude_tags_set == {"entity-summary"}
+        assert settings.exclude_tags_set == {"archived-note"}
 
     def test_multiple_tags(self, monkeypatch):
         monkeypatch.setenv("OPENROUTER_API_KEY", "test")

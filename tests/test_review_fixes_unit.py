@@ -164,3 +164,39 @@ def test_meta_lookup_keys_parsing():
         engram_meta_lookup_keys=" external_id, client_ref ,,",
     )
     assert s.meta_lookup_keys_set == {"external_id", "client_ref"}
+
+
+def test_post_filter_request_exclusion_overrides_server_default(monkeypatch):
+    monkeypatch.setattr(read.settings, "engram_retrieval_exclude_tags", "note")
+    summary = _node(metadata_type="summary")
+    note = _node(metadata_type="note")
+    nodes = {n.id: n for n in (summary, note)}
+    ranked = [{"id": n.id} for n in nodes.values()]
+
+    assert {r["id"] for r in read._apply_post_filter(ranked, nodes)} == {summary.id}
+    kept = read._apply_post_filter(ranked, nodes, exclude_types=["summary"])
+    assert {r["id"] for r in kept} == {note.id}
+    kept = read._apply_post_filter(ranked, nodes, exclude_types=[])
+    assert {r["id"] for r in kept} == {summary.id, note.id}
+
+
+def test_post_filter_excludes_by_column_and_legacy_metadata(monkeypatch):
+    monkeypatch.setattr(read.settings, "engram_retrieval_exclude_tags", "")
+    by_column = _node(metadata_type="summary")
+    legacy = _node(metadata={"type": "summary"})
+    other = _node(metadata_type="note")
+    nodes = {n.id: n for n in (by_column, legacy, other)}
+    ranked = [{"id": n.id} for n in nodes.values()]
+
+    kept = read._apply_post_filter(ranked, nodes, exclude_types=["summary"])
+    assert {r["id"] for r in kept} == {other.id}
+    assert read._apply_post_filter(ranked, nodes) == ranked
+
+
+def test_include_type_ignores_exclusion():
+    node = _node(metadata_type="summary")
+    kept = read._apply_post_filter(
+        [{"id": node.id}], {node.id: node},
+        include_type="summary", exclude_types=["summary"],
+    )
+    assert kept == [{"id": node.id}]

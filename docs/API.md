@@ -198,6 +198,8 @@ Retrieve memories by semantic cue across all six dimensions.
 | top_k | int | 5 | 1-20 |
 | min_convergence | float | 0.0 | >= 0.0 |
 | include_edges | bool | false | Include edge graph data |
+| metadata_type | string | none | Return only nodes of this type (exclusions do not apply) |
+| exclude_types | string[] | none | Leave out nodes of these types. When omitted, the server's `ENGRAM_RETRIEVAL_EXCLUDE_TAGS` applies (empty by default); `[]` excludes nothing |
 | owner_ids | uuid[] | none | Tenant-scoped keys only: recall across these owners in the key's tenant |
 | all_owners | bool | false | Tenant-scoped keys only: recall across every owner in the tenant |
 
