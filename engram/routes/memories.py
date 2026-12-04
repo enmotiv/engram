@@ -41,6 +41,24 @@ async def create_memory(
     owner_id: UUID = Depends(get_owner_id),  # noqa: B008
     upsert: bool = Query(default=False),
 ) -> dict:
+    if body.derived_from_owners:
+        principal = getattr(request.state, "principal", None)
+        if principal is None or principal.scope != "tenant":
+            raise EngramError(
+                "FORBIDDEN", "derived_from_owners requires a tenant-scoped key", 403
+            )
+        # Validate before writing, so a bad list never leaves a memory
+        # without its provenance.
+        sources = list(dict.fromkeys(body.derived_from_owners))
+        async with request.app.state.db.acquire() as conn:
+            in_tenant = await conn.fetchval(
+                "SELECT count(*) FROM owners WHERE id = ANY($1::uuid[]) AND tenant_id = $2",
+                sources, principal.tenant_id,
+            )
+        if in_tenant != len(sources):
+            raise EngramError(
+                "INVALID_INPUT", "derived_from_owners must be owners in this tenant", 400
+            )
     try:
         result = await encode_memory(
             db_pool=request.app.state.db,
@@ -66,10 +84,32 @@ async def create_memory(
             existing_id=result["existing_id"],
         )
 
+    if body.derived_from_owners:
+        await _record_derivations(request, owner_id, UUID(result["id"]), body.derived_from_owners)
+
     if result.get("updated"):
         return JSONResponse(content={"data": result}, status_code=200)
 
     return {"data": result}
+
+
+async def _record_derivations(
+    request: Request, owner_id: UUID, node_id: UUID, sources: list[UUID]
+) -> None:
+    """Record provenance rows. The database refuses sources outside the tenant."""
+    import asyncpg
+
+    async with tenant_connection(request.app.state.db, owner_id) as conn:
+        try:
+            await conn.executemany(
+                "INSERT INTO derivations (derived_node_id, owner_id, source_owner_id) "
+                "VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+                [(node_id, owner_id, s) for s in dict.fromkeys(sources)],
+            )
+        except asyncpg.RaiseError:
+            raise EngramError(
+                "INVALID_INPUT", "derived_from_owners must be owners in this tenant", 400
+            ) from None
 
 
 # --- GET /v1/memories/:id ---

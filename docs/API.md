@@ -54,6 +54,7 @@ Create a new memory.
 | source_type | string | yes | conversation, event, observation, correction, system |
 | session_id | uuid | no | Groups memories by session |
 | metadata | object | no | Arbitrary JSON |
+| derived_from_owners | uuid[] | no | Tenant-scoped keys only. Owners in the same tenant this memory was derived from; recorded as provenance (see `DELETE /v1/admin/owners/{id}`) |
 
 ### Response (201)
 
@@ -197,6 +198,12 @@ Retrieve memories by semantic cue across all six dimensions.
 | top_k | int | 5 | 1-20 |
 | min_convergence | float | 0.0 | >= 0.0 |
 | include_edges | bool | false | Include edge graph data |
+| owner_ids | uuid[] | none | Tenant-scoped keys only: recall across these owners in the key's tenant |
+| all_owners | bool | false | Tenant-scoped keys only: recall across every owner in the tenant |
+
+Recall across owners runs once per owner and merges by `score`. Other
+owners' memories are returned without side effects (no reconsolidation), and
+each result carries `owner_id`.
 
 ### Response (200)
 
@@ -225,7 +232,9 @@ Retrieve memories by semantic cue across all six dimensions.
         "last_accessed": "2024-06-01T14:30:00+00:00",
         "access_count": 3,
         "session_id": null,
-        "source_type": "conversation"
+        "source_type": "conversation",
+        "score": 0.61,
+        "owner_id": null
       }
     ],
     "confidence": "high",
@@ -324,6 +333,19 @@ curl http://localhost:8000/v1/stats \
 
 ---
 
+## Admin: tenants and owners
+
+All admin endpoints require the `X-Admin-Secret` header. See
+[SECURITY.md](SECURITY.md#tenant-isolation) for the isolation rules.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/admin/tenants` `{tenant_id, label?}` | Create a tenant (idempotent) |
+| `POST /v1/admin/provision` `{owner_id, label?, tenant_id?}` | Create an owner and an owner-scoped key. Without `tenant_id` the owner gets a tenant of its own. 409 if the owner exists in another tenant |
+| `POST /v1/admin/keys` `{owner_id, label?, scope?}` | Create a key; `scope` is `owner` (default) or `tenant` |
+| `POST /v1/admin/owners/{owner_id}/move` `{tenant_id}` | Move an owner and all its rows to another tenant, in one transaction. Revokes the owner's tenant-scoped keys. 409 while provenance links it to owners it would leave |
+| `DELETE /v1/admin/owners/{owner_id}` | Hard-delete an owner and everything it owns. Returns `affected_derived_nodes`: other owners' memories that listed it as a source |
+
 ## Error Schema
 
 All errors follow the same structure:
@@ -348,6 +370,7 @@ All errors follow the same structure:
 | FORBIDDEN | 403 | Access denied |
 | NOT_FOUND | 404 | Resource does not exist |
 | METHOD_NOT_ALLOWED | 405 | HTTP method not supported |
+| CONFLICT | 409 | Admin operation conflicts with current state |
 | DUPLICATE_CONTENT | 409 | Content already exists (includes `existing_id`) |
 | RATE_LIMITED | 429 | Too many requests (includes `Retry-After` header) |
 | INTERNAL_ERROR | 500 | Server error (details logged, not returned) |

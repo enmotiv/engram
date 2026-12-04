@@ -50,6 +50,12 @@ class CreateMemoryRequest(BaseModel):
         default=None, ge=0.0, le=1.0,
         description="Optional activation hint. If omitted, derived from source_type.",
     )
+    derived_from_owners: list[UUID] | None = Field(
+        default=None, max_length=10000,
+        description="Tenant-scoped keys only: owners in the same tenant whose "
+        "data this memory was derived from. Recorded as provenance so that "
+        "deleting an owner reports which derived memories it contributed to.",
+    )
 
 
 # --- Internal Models ---
@@ -130,3 +136,8 @@ class MemoryResponse(BaseModel):
     access_count: int
     session_id: str | None = None
     source_type: SourceType
+    # Ranking score used to order recall results (convergence x activation x
+    # salience). Set by recall.
+    score: float | None = None
+    # Set only by tenant-wide recall, where results span owners.
+    owner_id: str | None = None

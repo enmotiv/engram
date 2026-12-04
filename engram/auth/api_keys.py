@@ -12,6 +12,7 @@ import asyncpg
 import structlog
 from fastapi import Request
 
+from engram.core.db import Principal, set_principal
 from engram.core.errors import EngramError
 from engram.core.tracing import set_correlation_id, set_owner_id
 
@@ -130,10 +131,16 @@ async def get_owner_id(request: Request) -> UUID:
     redis = getattr(request.app.state, "redis", None)
     cached = await _cache_get(redis, key_hash)
 
+    # Entries cached before tenants existed lack tenant_id: treat as a miss.
+    if cached is not None and not cached.get("invalid") and "tenant_id" not in cached:
+        cached = None
+
     if cached is not None:
         if cached.get("invalid"):
             raise EngramError("UNAUTHORIZED", "Invalid API key", 401)
         owner_id = UUID(cached["owner_id"])
+        tenant_id = UUID(cached["tenant_id"])
+        key_scope = cached["scope"]
         rate_limit_writes = cached["rate_limit_writes"]
         rate_limit_reads = cached["rate_limit_reads"]
     else:
@@ -141,9 +148,10 @@ async def get_owner_id(request: Request) -> UUID:
         db: asyncpg.Pool = request.app.state.db
         async with db.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT owner_id, rate_limit_writes, rate_limit_reads "
-                "FROM api_keys "
-                "WHERE key_hash = $1 AND revoked_at IS NULL",
+                "SELECT k.owner_id, o.tenant_id, k.scope, "
+                "k.rate_limit_writes, k.rate_limit_reads "
+                "FROM api_keys k JOIN owners o ON o.id = k.owner_id "
+                "WHERE k.key_hash = $1 AND k.revoked_at IS NULL",
                 key_hash,
             )
 
@@ -152,12 +160,16 @@ async def get_owner_id(request: Request) -> UUID:
             raise EngramError("UNAUTHORIZED", "Invalid API key", 401)
 
         owner_id = row["owner_id"]
+        tenant_id = row["tenant_id"]
+        key_scope = row["scope"]
         rate_limit_writes = row["rate_limit_writes"]
         rate_limit_reads = row["rate_limit_reads"]
 
         # Populate cache
         await _cache_set(redis, key_hash, {
             "owner_id": str(owner_id),
+            "tenant_id": str(tenant_id),
+            "scope": key_scope,
             "rate_limit_writes": rate_limit_writes,
             "rate_limit_reads": rate_limit_reads,
         })
@@ -167,6 +179,8 @@ async def get_owner_id(request: Request) -> UUID:
     if cid:
         set_correlation_id(cid)
     set_owner_id(str(owner_id))
+    set_principal(Principal(owner_id=owner_id, tenant_id=tenant_id, scope=key_scope))
+    request.state.principal = Principal(owner_id=owner_id, tenant_id=tenant_id, scope=key_scope)
 
     # Determine bucket + limit by HTTP method
     method = request.method.upper()
@@ -191,3 +205,9 @@ async def get_owner_id(request: Request) -> UUID:
         )
 
     return owner_id
+
+
+async def get_principal_dep(request: Request) -> Principal:
+    """Authenticate (as get_owner_id does) and return the full principal."""
+    await get_owner_id(request)
+    return request.state.principal

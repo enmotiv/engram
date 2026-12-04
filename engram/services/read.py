@@ -718,8 +718,15 @@ async def recall_memories(
     source_types: list[SourceType] | None = None,
     settle: bool = False,
     sequence_mode: bool = False,
+    cue_vectors: dict[str, list[float]] | None = None,
+    side_effects: bool = True,
 ) -> RecallResponse:
-    """Full read path. Returns RecallResponse."""
+    """Full read path. Returns RecallResponse.
+
+    cue_vectors: precomputed cue embeddings (skips embedding the cue).
+    side_effects: False skips reconsolidation, so recall writes nothing.
+    Required when reading another owner's memories.
+    """
     with Span(
         "read_path.total",
         component="read_path",
@@ -730,7 +737,8 @@ async def recall_memories(
         with Span(
             "read_path.embed", component="read_path", expected_ms=500
         ):
-            cue_vectors = await embed_six_dimensions(cue)
+            if cue_vectors is None:
+                cue_vectors = await embed_six_dimensions(cue)
 
         tc = get_trace()
 
@@ -934,13 +942,13 @@ async def recall_memories(
                     for axis in AXES
                 }
             )
-            memories.append(
-                node.to_response(
-                    convergence_score=item["convergence_score"],
-                    dimension_scores=dim_scores_model,
-                    matched_axes=item["matched_axes"],
-                )
+            resp = node.to_response(
+                convergence_score=item["convergence_score"],
+                dimension_scores=dim_scores_model,
+                matched_axes=item["matched_axes"],
             )
+            resp.score = round(float(item.get("final_score", 0.0)), 6)
+            memories.append(resp)
 
         # Confidence from best result
         if top:
@@ -966,7 +974,7 @@ async def recall_memories(
                 )
 
         # Reconsolidation: boost nodes, strengthen co-retrieval edges
-        if top:
+        if top and side_effects:
             with Span(
                 "read_path.reconsolidate",
                 component="read_path",
@@ -993,4 +1001,51 @@ async def recall_memories(
         confidence=confidence,
         edges=edges,
         chain_confidence=chain_confidence_val,
+    )
+
+
+async def recall_across_owners(
+    db_pool: asyncpg.Pool,
+    acting_owner_id: UUID,
+    owner_ids: list[UUID],
+    cue: str,
+    top_k: int = 5,
+    **kwargs,
+) -> RecallResponse:
+    """Recall over several owners of one tenant (tenant-scoped keys).
+
+    Runs the normal read path once per owner with a shared cue embedding and
+    merges by score. Spreading activation stays within each owner, since
+    edges never cross owners. Only the acting owner's own memories get
+    reconsolidation; other owners' memories are read without side effects.
+    Row-level security keeps every query inside the key's tenant.
+    """
+    cue_vectors = await embed_six_dimensions(cue)
+    merged: list = []
+    edges: list = []
+    for oid in owner_ids:
+        result = await recall_memories(
+            db_pool, oid, cue, top_k=top_k,
+            cue_vectors=cue_vectors,
+            side_effects=(oid == acting_owner_id),
+            **kwargs,
+        )
+        for m in result.memories:
+            m.owner_id = str(oid)
+        merged.extend(result.memories)
+        edges.extend(result.edges)
+    merged.sort(key=lambda m: m.score or 0.0, reverse=True)
+    top = merged[:top_k]
+    if top:
+        confidence = compute_confidence({
+            "dims_matched": len(top[0].matched_axes),
+            "convergence_score": top[0].convergence_score,
+        })
+    else:
+        confidence = ConfidenceLevel.LOW
+    kept = {m.id for m in top}
+    return RecallResponse(
+        memories=top,
+        confidence=confidence,
+        edges=[e for e in edges if e.source_id in kept or e.target_id in kept],
     )

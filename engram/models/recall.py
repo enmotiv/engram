@@ -43,6 +43,17 @@ class RecallRequest(BaseModel):
     sequence_mode: bool = Field(
         default=False, description="Follow directional chains from top seed (requires STDP flag)"
     )
+    # Tenants
+    owner_ids: list[UUID] | None = Field(
+        default=None, max_length=1000,
+        description="Tenant-scoped keys only: recall across these owners in the "
+        "key's tenant (all owners in the tenant when 'all_owners' is set). "
+        "Other owners' memories are read without side effects.",
+    )
+    all_owners: bool = Field(
+        default=False,
+        description="Tenant-scoped keys only: recall across every owner in the tenant.",
+    )
 
 
 class RecallResponse(BaseModel):

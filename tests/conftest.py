@@ -75,6 +75,22 @@ def _make_vector(seed: float, dims: int = 1024) -> list[float]:
     return [x / norm for x in vec] if norm > 0 else vec
 
 
+async def insert_owner(conn, owner_id, label: str, tenant_id=None) -> None:
+    """Insert an owner, in its own tenant unless tenant_id is given."""
+    tenant_id = tenant_id or owner_id
+    await conn.execute(
+        "INSERT INTO tenants (id, label) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
+        tenant_id,
+        label,
+    )
+    await conn.execute(
+        "INSERT INTO owners (id, label, tenant_id) VALUES ($1, $2, $3)",
+        owner_id,
+        label,
+        tenant_id,
+    )
+
+
 def auth_headers(raw_key: str) -> dict[str, str]:
     """Build Authorization header from a raw API key."""
     return {"Authorization": f"Bearer {raw_key}"}
@@ -111,10 +127,12 @@ async def db_pool():
 
     # Clean slate + apply migrations
     async with pool.acquire() as conn:
+        await conn.execute("DROP TABLE IF EXISTS derivations CASCADE")
         await conn.execute("DROP TABLE IF EXISTS api_keys CASCADE")
         await conn.execute("DROP TABLE IF EXISTS edges CASCADE")
         await conn.execute("DROP TABLE IF EXISTS memory_nodes CASCADE")
         await conn.execute("DROP TABLE IF EXISTS owners CASCADE")
+        await conn.execute("DROP TABLE IF EXISTS tenants CASCADE")
         for sql_file in sorted(MIGRATIONS_DIR.glob("*.sql")):
             await conn.execute(sql_file.read_text())
 
@@ -122,10 +140,12 @@ async def db_pool():
 
     # Teardown
     async with pool.acquire() as conn:
+        await conn.execute("DROP TABLE IF EXISTS derivations CASCADE")
         await conn.execute("DROP TABLE IF EXISTS api_keys CASCADE")
         await conn.execute("DROP TABLE IF EXISTS edges CASCADE")
         await conn.execute("DROP TABLE IF EXISTS memory_nodes CASCADE")
         await conn.execute("DROP TABLE IF EXISTS owners CASCADE")
+        await conn.execute("DROP TABLE IF EXISTS tenants CASCADE")
     await pool.close()
 
 
@@ -137,11 +157,7 @@ async def owner_a(db_pool):
     key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
 
     async with db_pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO owners (id, label) VALUES ($1, $2)",
-            owner_id,
-            "Test Owner A",
-        )
+        await insert_owner(conn, owner_id, "Test Owner A")
         await conn.execute(
             "INSERT INTO api_keys (owner_id, key_hash, label) "
             "VALUES ($1, $2, $3)",
@@ -161,11 +177,7 @@ async def owner_b(db_pool):
     key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
 
     async with db_pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO owners (id, label) VALUES ($1, $2)",
-            owner_id,
-            "Test Owner B",
-        )
+        await insert_owner(conn, owner_id, "Test Owner B")
         await conn.execute(
             "INSERT INTO api_keys (owner_id, key_hash, label) "
             "VALUES ($1, $2, $3)",
@@ -185,11 +197,7 @@ async def owner_c(db_pool):
     key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
 
     async with db_pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO owners (id, label) VALUES ($1, $2)",
-            owner_id,
-            "Test Owner C",
-        )
+        await insert_owner(conn, owner_id, "Test Owner C")
         await conn.execute(
             "INSERT INTO api_keys (owner_id, key_hash, label) "
             "VALUES ($1, $2, $3)",

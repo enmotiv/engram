@@ -2,6 +2,25 @@
 
 All notable changes to Engram are documented here. This project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Tenants: owners are grouped into tenants. Migration 009 gives every existing
+  owner a tenant of its own, so behaviour is unchanged until owners are grouped.
+- Tenant-scoped API keys: may read every owner in their tenant (recall with
+  `owner_ids` / `all_owners`); still write only as their own owner.
+- Provenance: `derived_from_owners` on `POST /v1/memories` (tenant keys).
+- Admin: `POST /v1/admin/tenants`, `POST /v1/admin/owners/{id}/move`,
+  `DELETE /v1/admin/owners/{id}`; `tenant_id` on provision, `scope` on keys.
+- Recall results include `score` (and `owner_id` for recall across owners).
+- `scripts/check_tenant_isolation.py`: end-to-end isolation check.
+
+### Changed
+- Row-level security now has one policy per command. Reads may span a
+  tenant for tenant-scoped keys; writes are always limited to the session's
+  own owner. Edges must connect memories of their own owner.
+- Admin secret comparison is constant-time.
+
 ## [1.0.0] - 2026-03-08
 
 ### Added

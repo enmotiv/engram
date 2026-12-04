@@ -12,23 +12,64 @@ Engram stores personal memories. The primary threats are:
 
 ## Tenant Isolation
 
+### Owners and tenants
+
+Every memory belongs to an **owner**. Owners are grouped into **tenants**.
+Each API key belongs to one owner and has a scope:
+
+| Key scope | Reads | Writes |
+|---|---|---|
+| `owner` (default) | its own owner's rows | its own owner's rows |
+| `tenant` | any owner's rows in its tenant | its own owner's rows only |
+
+No key, and no API, reaches outside its tenant. An owner created without a
+tenant gets a tenant of its own, so isolation between owners is the default.
+
 ### Application Layer
 
-Every database query includes `WHERE owner_id = $1` with parameterized values. There is no code path that queries across owners.
+Queries filter on `owner_id` with parameterized values. The owner, tenant and
+key scope come only from the authenticated API key, never from request input.
+Recall across owners (`owner_ids` / `all_owners`) is accepted only from
+tenant-scoped keys, runs without side effects on other owners' memories, and
+refuses owners outside the key's tenant.
 
 ### Database Layer (Defense-in-Depth)
 
-PostgreSQL Row-Level Security (RLS) is enabled on `memory_nodes` and `edges`:
+PostgreSQL row-level security on `memory_nodes`, `edges` and `derivations`
+enforces the same rules, with a separate policy per command:
 
 ```sql
-CREATE POLICY owner_nodes ON memory_nodes
-  USING (owner_id = current_setting('app.owner_id')::uuid)
-  WITH CHECK (owner_id = current_setting('app.owner_id')::uuid);
+-- SELECT
+tenant_id = app.tenant_id AND (owner_id = app.owner_id OR app.key_scope = 'tenant')
+-- INSERT / UPDATE / DELETE, for every key scope
+tenant_id = app.tenant_id AND owner_id = app.owner_id
 ```
 
-The application sets `app.owner_id` via `SET` on each connection before any query.
+There is no `FOR ALL` policy, so a read rule can never widen a write. With no
+session settings, no rows are visible. Triggers keep each row's `tenant_id`
+equal to its owner's tenant and require both endpoints of an edge to belong
+to the edge's owner.
+
+The application sets `app.owner_id`, `app.tenant_id` and `app.key_scope` on
+each connection before any query (`engram/core/db.py`).
 
 **Production requirement**: The application must connect as a non-superuser role. Superusers bypass RLS. See below.
+
+`scripts/check_tenant_isolation.py` checks all of the above end to end
+against a throwaway database.
+
+### Moving and deleting owners
+
+Admin operations (admin secret required):
+
+- `POST /v1/admin/owners/{owner_id}/move` moves an owner and all its rows to
+  another tenant in one transaction. Tenant-scoped keys of the owner are
+  revoked. It is refused while provenance links the owner to owners it would
+  leave behind, so no derived memory spans two tenants.
+- `DELETE /v1/admin/owners/{owner_id}` hard-deletes the owner, its memories,
+  edges, keys and provenance. It returns the IDs of other owners' memories
+  that listed this owner in `derived_from_owners`; what to do with those is
+  the caller's decision.
 
 ### Production Database Setup
 
@@ -57,6 +98,11 @@ service runs the script on every `up`, and the app and worker connect as
 
 If `DATABASE_URL` points at a superuser, Engram still works, but tenant
 isolation then relies only on the application's `owner_id` filters.
+
+Migrations 003-008 update existing rows under the original owner policy, so
+the migration role should be a superuser (as with the default Postgres
+image's `POSTGRES_USER`). Migration 009 and later work with a non-superuser
+table owner as well.
 
 ## Metrics Endpoint
 
