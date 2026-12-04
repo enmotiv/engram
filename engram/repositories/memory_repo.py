@@ -461,7 +461,7 @@ async def decay_activations(
               WHERE mn2.owner_id = $1
                 AND mn2.last_accessed < NOW() - INTERVAL '24 hours'
                 AND mn2.is_deleted = FALSE
-                AND NOT (mn2.metadata->>'pinned' = 'true')
+                AND COALESCE(mn2.metadata->>'pinned', 'false') <> 'true'
               GROUP BY mn2.id
             ) sub
             WHERE mn.id = sub.id""",
@@ -492,7 +492,7 @@ async def decay_activations(
               WHERE mn2.owner_id = $1
                 AND mn2.last_accessed < NOW() - INTERVAL '24 hours'
                 AND mn2.is_deleted = FALSE
-                AND NOT (mn2.metadata->>'pinned' = 'true')
+                AND COALESCE(mn2.metadata->>'pinned', 'false') <> 'true'
               GROUP BY mn2.id
             ) sub
             WHERE mn.id = sub.id""",

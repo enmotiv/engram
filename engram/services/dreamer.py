@@ -342,7 +342,12 @@ async def decay_activations(
     db_pool: asyncpg.Pool,
     owner_id: UUID,
 ) -> int:
-    """Decay activation of nodes not accessed in 24 hours. Returns count."""
+    """Decay activation of nodes not accessed in 24 hours. Returns count.
+
+    No-op unless ENGRAM_FLAG_ACTIVATION_DECAY is enabled.
+    """
+    if not settings.engram_flag_activation_decay:
+        return 0
     async with tenant_connection(db_pool, owner_id) as conn:
         count = await memory_repo.decay_activations(conn, owner_id)
     logger.info(
@@ -418,21 +423,36 @@ async def dedup_memories(
 
         stats["pairs_found"] = len(pairs)
 
+        # Pairs are computed up front, so a node may appear in several pairs.
+        # Track which nodes were merged into which survivor, so a node that was
+        # already deleted is never chosen as a survivor (which would delete
+        # both copies and move edges onto a deleted node).
+        merged_into: dict[UUID, UUID] = {}
+        activation: dict[UUID, float] = {}
         for pair in pairs:
+            activation[pair["node_a"]] = pair["act_a"]
+            activation[pair["node_b"]] = pair["act_b"]
+
+        def _resolve(node: UUID) -> UUID:
+            while node in merged_into:
+                node = merged_into[node]
+            return node
+
+        for pair in pairs:
+            node_a, node_b = _resolve(pair["node_a"]), _resolve(pair["node_b"])
+            if node_a == node_b:
+                continue
             # Keep the one with higher activation
-            if pair["act_a"] >= pair["act_b"]:
-                survivor, deleted = pair["node_a"], pair["node_b"]
+            if activation.get(node_a, 0.0) >= activation.get(node_b, 0.0):
+                survivor, deleted = node_a, node_b
             else:
-                survivor, deleted = pair["node_b"], pair["node_a"]
+                survivor, deleted = node_b, node_a
 
-            # Transfer edges
-            transferred = await _transfer_edges(conn, owner_id, deleted, survivor)
+            async with conn.transaction():
+                transferred = await _transfer_edges(conn, owner_id, deleted, survivor)
+                await memory_repo.soft_delete(conn, deleted, owner_id)
+            merged_into[deleted] = survivor
             stats["edges_transferred"] += transferred
-
-            # Soft-delete (using direct execute since we don't need owner_id check
-            # within an already-tenant-scoped connection and soft_delete expects
-            # the owner_id param for RLS)
-            await memory_repo.soft_delete(conn, deleted, owner_id)
             stats["nodes_deleted"] += 1
 
             logger.info(
