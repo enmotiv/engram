@@ -17,8 +17,8 @@ Engram is the open memory substrate. Its author also builds a proprietary interp
 ## Quick Start
 
 ```bash
-# 1. Start PostgreSQL with pgvector
-docker compose up -d db
+# 1. Start PostgreSQL with pgvector and create the app's database role
+docker compose up -d db db-roles
 
 # 2. Install dependencies
 pip install -r requirements.txt

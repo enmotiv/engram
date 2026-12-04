@@ -9,12 +9,29 @@ services:
       - '5434:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U engram']
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # Creates the non-superuser role the app connects as, so row-level security
+  # applies (superusers bypass it). Idempotent; runs on every `up`, so it also
+  # covers existing volumes. Migrations run as the schema owner.
+  db-roles:
+    image: pgvector/pgvector:pg16
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:-engram_dev}
+    volumes:
+      - ./scripts/create_app_role.sql:/create_app_role.sql:ro
+    command: >
+      psql -h db -U engram -d engram -v ON_ERROR_STOP=1
+      -v app_password=${APP_DB_PASSWORD:-engram_app_dev}
+      -f /create_app_role.sql
+    restart: 'no'
 
   redis:
     image: redis:7-alpine
@@ -30,8 +47,8 @@ services:
   engram:
     build: .
     depends_on:
-      db:
-        condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     ports:
@@ -39,21 +56,23 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql://engram:${DB_PASSWORD:-engram_dev}@db:5432/engram
+      DATABASE_URL: postgresql://engram_app:${APP_DB_PASSWORD:-engram_app_dev}@db:5432/engram
+      ENGRAM_MIGRATION_DATABASE_URL: postgresql://engram:${DB_PASSWORD:-engram_dev}@db:5432/engram
       REDIS_URL: redis://redis:6379/0
       ENGRAM_RETRIEVAL_EXCLUDE_TAGS: entity-summary
 
   engram-dreamer:
     build: .
     depends_on:
-      db:
-        condition: service_healthy
+      db-roles:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql://engram:${DB_PASSWORD:-engram_dev}@db:5432/engram
+      DATABASE_URL: postgresql://engram_app:${APP_DB_PASSWORD:-engram_app_dev}@db:5432/engram
+      ENGRAM_MIGRATION_DATABASE_URL: postgresql://engram:${DB_PASSWORD:-engram_dev}@db:5432/engram
       REDIS_URL: redis://redis:6379/0
     command: arq engram.scheduler.WorkerSettings
 

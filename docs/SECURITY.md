@@ -32,31 +32,31 @@ The application sets `app.owner_id` via `SET` on each connection before any quer
 
 ### Production Database Setup
 
-Run the app as a non-superuser role, and run migrations as the schema owner.
-Migrations 003, 004 and 006 update existing rows, which fails under RLS
-because `app.owner_id` is not set during migrations, so the two must use
-different connections:
+The app must connect as a non-superuser role; superusers and `BYPASSRLS`
+roles skip row-level security. Migrations run as the schema owner over a
+separate connection, because some of them update existing rows and must not
+be subject to RLS.
 
-```sql
-CREATE ROLE engram_app WITH LOGIN PASSWORD '<strong-password>' NOSUPERUSER NOBYPASSRLS;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO engram_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO engram_app;
--- Cover tables created by future migrations (run as the schema owner):
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO engram_app;
-```
+`scripts/create_app_role.sql` creates the `engram_app` role (idempotent) and
+grants it access to current and future tables. Run it as the schema owner:
 
 ```bash
-DATABASE_URL=postgresql://engram_app:...@db/engram               # the app
+psql -U engram -d engram -v app_password='<strong-password>' -f scripts/create_app_role.sql
+```
+
+Then configure:
+
+```bash
+DATABASE_URL=postgresql://engram_app:...@db/engram               # app and worker
 ENGRAM_MIGRATION_DATABASE_URL=postgresql://engram:...@db/engram  # schema owner
 ```
 
-**Known limitation.** The bundled `docker-compose.yml` uses a single superuser
-for both, so RLS is bypassed there and tenant isolation relies on the
-application's `owner_id` filters alone. Those filters are present on every
-request path, but the database-level guarantee only holds with the setup above.
-Running the full app under a non-superuser role has not yet been verified
-end to end; please report issues.
+The bundled `docker-compose.yml` does this automatically: the `db-roles`
+service runs the script on every `up`, and the app and worker connect as
+`engram_app`. Set `APP_DB_PASSWORD` and `DB_PASSWORD` outside development.
+
+If `DATABASE_URL` points at a superuser, Engram still works, but tenant
+isolation then relies only on the application's `owner_id` filters.
 
 ## Metrics Endpoint
 
