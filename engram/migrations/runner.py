@@ -24,7 +24,9 @@ async def run_migrations() -> None:
     Each migration is wrapped in a transaction. Already-applied migrations
     are tracked in an _applied_migrations table.
     """
-    conn = await asyncpg.connect(settings.database_url)
+    conn = await asyncpg.connect(
+        settings.engram_migration_database_url or settings.database_url
+    )
     try:
         # Create tracking table if it doesn't exist
         await conn.execute("""

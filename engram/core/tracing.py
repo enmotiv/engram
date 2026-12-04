@@ -198,15 +198,15 @@ OPENROUTER_ERRORS = Counter(
 NODES_TOTAL = Gauge(
     "engram_nodes_total",
     "Non-deleted memory nodes",
-    ["owner_id"],
+    ["owner_hash"],
 )
 EDGES_TOTAL = Gauge(
     "engram_edges_total",
     "Live edges with weight > 0",
-    ["owner_id"],
+    ["owner_hash"],
 )
 AVG_ACTIVATION = Gauge(
     "engram_avg_activation",
     "Average activation level across nodes",
-    ["owner_id"],
+    ["owner_hash"],
 )

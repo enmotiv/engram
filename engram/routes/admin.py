@@ -153,14 +153,19 @@ async def revoke_api_key(
     """Revoke an API key."""
     _verify_admin(x_admin_secret)
 
+    from engram.auth.api_keys import invalidate_auth_cache
     from engram.repositories.owner_repo import revoke_api_key
 
     db = request.app.state.db
     async with db.acquire() as conn:
-        revoked = await revoke_api_key(conn, key_id, owner_id)
+        key_hash = await revoke_api_key(conn, key_id, owner_id)
 
-    if not revoked:
+    if not key_hash:
         raise EngramError("NOT_FOUND", "API key not found or already revoked", 404)
+
+    # Drop the cached auth result so the key stops working immediately,
+    # rather than after the auth cache TTL.
+    await invalidate_auth_cache(getattr(request.app.state, "redis", None), key_hash)
 
     return {"data": {"key_id": str(key_id), "revoked": True}}
 

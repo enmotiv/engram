@@ -1,5 +1,6 @@
 """Health check and per-owner stats endpoints."""
 
+import hashlib
 from uuid import UUID
 
 import structlog
@@ -65,12 +66,14 @@ async def stats(
 
     node_count = row["node_count"]
     avg_act = float(row["avg_activation"] or 0)
-    oid = str(owner_id)
+    # /metrics is unauthenticated, so label gauges with a short one-way hash
+    # of the owner ID rather than the ID itself.
+    oid = hashlib.sha256(str(owner_id).encode()).hexdigest()[:12]
 
     # Update Prometheus gauges
-    NODES_TOTAL.labels(owner_id=oid).set(node_count)
-    EDGES_TOTAL.labels(owner_id=oid).set(edge_count)
-    AVG_ACTIVATION.labels(owner_id=oid).set(avg_act)
+    NODES_TOTAL.labels(owner_hash=oid).set(node_count)
+    EDGES_TOTAL.labels(owner_hash=oid).set(edge_count)
+    AVG_ACTIVATION.labels(owner_hash=oid).set(avg_act)
 
     return {
         "data": {

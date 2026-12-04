@@ -32,17 +32,44 @@ The application sets `app.owner_id` via `SET` on each connection before any quer
 
 ### Production Database Setup
 
+Run the app as a non-superuser role, and run migrations as the schema owner.
+Migrations 003, 004 and 006 update existing rows, which fails under RLS
+because `app.owner_id` is not set during migrations, so the two must use
+different connections:
+
 ```sql
-CREATE ROLE engram_app WITH LOGIN PASSWORD '<strong-password>' NOSUPERUSER;
+CREATE ROLE engram_app WITH LOGIN PASSWORD '<strong-password>' NOSUPERUSER NOBYPASSRLS;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO engram_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO engram_app;
+-- Cover tables created by future migrations (run as the schema owner):
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO engram_app;
 ```
 
-Set `DATABASE_URL` to use `engram_app`. RLS applies automatically to non-superuser roles.
+```bash
+DATABASE_URL=postgresql://engram_app:...@db/engram               # the app
+ENGRAM_MIGRATION_DATABASE_URL=postgresql://engram:...@db/engram  # schema owner
+```
+
+**Known limitation.** The bundled `docker-compose.yml` uses a single superuser
+for both, so RLS is bypassed there and tenant isolation relies on the
+application's `owner_id` filters alone. Those filters are present on every
+request path, but the database-level guarantee only holds with the setup above.
+Running the full app under a non-superuser role has not yet been verified
+end to end; please report issues.
+
+## Metrics Endpoint
+
+`/metrics` (Prometheus) is unauthenticated. Per-tenant gauges are labelled
+with a one-way hash of the owner ID, not the ID itself, but they still reveal
+tenant count and sizes. Do not expose `/metrics` publicly; restrict it at the
+proxy or network level to your scraper.
 
 ## API Key Security
 
 - Keys are SHA-256 hashed before storage. Plaintext keys are never stored or logged.
 - Key lookup queries filter `WHERE revoked_at IS NULL` to reject revoked keys.
+- Revoking a key clears its cached auth result, so it stops working immediately.
 - The raw key appears only in the `Authorization: Bearer <key>` header over HTTPS.
 - Key hash comparison is performed in the database (constant-time at the DB level).
 

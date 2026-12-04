@@ -41,15 +41,15 @@ async def revoke_api_key(
     conn: asyncpg.Connection,
     key_id: UUID,
     owner_id: UUID,
-) -> bool:
-    """Revoke an API key. Returns True if found and revoked."""
-    result = await conn.execute(
+) -> str | None:
+    """Revoke an API key. Returns its key_hash if found and revoked, else None."""
+    return await conn.fetchval(
         "UPDATE api_keys SET revoked_at = NOW() "
-        "WHERE id = $1 AND owner_id = $2 AND revoked_at IS NULL",
+        "WHERE id = $1 AND owner_id = $2 AND revoked_at IS NULL "
+        "RETURNING key_hash",
         key_id,
         owner_id,
     )
-    return _parse_count(result) > 0
 
 
 async def list_api_keys(
