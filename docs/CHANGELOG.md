@@ -15,6 +15,9 @@ All notable changes to Engram are documented here. This project uses [Semantic V
 - Recall results include `score` (and `owner_id` for recall across owners).
 - `scripts/check_tenant_isolation.py`: end-to-end isolation check.
 - `exclude_types` on `POST /v1/recall`: per-request type exclusion.
+- Frozen owners (migration 010): `POST /v1/admin/owners/{id}/freeze` and
+  `/unfreeze`. Background jobs skip frozen owners, so an owner's data can be
+  kept as an archive.
 
 ### Changed
 - `ENGRAM_RETRIEVAL_EXCLUDE_TAGS` is empty in `.env.example` and

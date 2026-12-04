@@ -44,6 +44,8 @@ async def classify_new_memories(ctx: dict, owner_id: str) -> dict:
     from engram.services.dreamer import process_new_memories
 
     pool = ctx["db_pool"]
+    if await _is_frozen(pool, UUID(owner_id)):
+        return {"skipped": "frozen"}
     return await process_new_memories(pool, UUID(owner_id))
 
 
@@ -135,10 +137,18 @@ async def prune_all_edges(ctx: dict) -> dict:
 
 
 async def _get_all_owner_ids(pool) -> list[UUID]:
-    """Fetch all owner IDs. Used by periodic jobs to iterate tenants."""
+    """Owners the periodic jobs process: every owner that isn't frozen."""
     async with pool.acquire() as conn:
-        rows = await conn.fetch("SELECT id FROM owners")
+        rows = await conn.fetch("SELECT id FROM owners WHERE frozen_at IS NULL")
     return [row["id"] for row in rows]
+
+
+async def _is_frozen(pool, owner_id: UUID) -> bool:
+    async with pool.acquire() as conn:
+        frozen_at = await conn.fetchval(
+            "SELECT frozen_at FROM owners WHERE id = $1", owner_id
+        )
+    return frozen_at is not None
 
 
 # -- Worker Settings -----------------------------------------------------------

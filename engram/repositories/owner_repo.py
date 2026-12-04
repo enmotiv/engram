@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from datetime import datetime
 from uuid import UUID
 
 import asyncpg
@@ -238,6 +239,24 @@ async def delete_owner(conn: asyncpg.Connection, owner_id: UUID) -> dict:
         "affected_derived_nodes": affected,
         "key_hashes": key_hashes,
     }
+
+
+async def set_owner_frozen(
+    conn: asyncpg.Connection, owner_id: UUID, frozen: bool
+) -> datetime | None:
+    """Freeze or unfreeze an owner. Returns frozen_at (None when unfrozen).
+
+    Freezing keeps an existing frozen_at, so repeating it is harmless.
+    Raises LookupError if the owner doesn't exist.
+    """
+    row = await conn.fetchrow(
+        "UPDATE owners SET frozen_at = CASE WHEN $2 THEN COALESCE(frozen_at, now()) END "
+        "WHERE id = $1 RETURNING frozen_at",
+        owner_id, frozen,
+    )
+    if row is None:
+        raise LookupError(owner_id)
+    return row["frozen_at"]
 
 
 async def get_all_owner_ids(

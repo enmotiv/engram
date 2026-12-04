@@ -346,6 +346,8 @@ All admin endpoints require the `X-Admin-Secret` header. See
 | `POST /v1/admin/provision` `{owner_id, label?, tenant_id?}` | Create an owner and an owner-scoped key. Without `tenant_id` the owner gets a tenant of its own. 409 if the owner exists in another tenant |
 | `POST /v1/admin/keys` `{owner_id, label?, scope?}` | Create a key; `scope` is `owner` (default) or `tenant` |
 | `POST /v1/admin/owners/{owner_id}/move` `{tenant_id}` | Move an owner and all its rows to another tenant, in one transaction. Revokes the owner's tenant-scoped keys. 409 while provenance links it to owners it would leave |
+| `POST /v1/admin/owners/{owner_id}/freeze` | Background jobs (classification, decay, dedup, pruning) skip the owner, so its data stays as it is. Reads still work; keys are not revoked |
+| `POST /v1/admin/owners/{owner_id}/unfreeze` | Background jobs process the owner again |
 | `DELETE /v1/admin/owners/{owner_id}` | Hard-delete an owner and everything it owns. Returns `affected_derived_nodes`: other owners' memories that listed it as a source |
 
 ## Error Schema

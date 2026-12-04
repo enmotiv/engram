@@ -264,6 +264,48 @@ async def move_owner_route(
     return {"data": {"owner_id": str(owner_id), "tenant_id": str(body.tenant_id), **result}}
 
 
+@router.post("/owners/{owner_id}/freeze")
+async def freeze_owner_route(
+    owner_id: UUID,
+    request: Request,
+    x_admin_secret: str = Header(...),
+) -> dict:
+    """Freeze an owner: background jobs leave its memories and edges as they are.
+
+    Reads still work. Keys are not revoked; revoke them to stop new writes.
+    """
+    return await _set_frozen(owner_id, request, x_admin_secret, frozen=True)
+
+
+@router.post("/owners/{owner_id}/unfreeze")
+async def unfreeze_owner_route(
+    owner_id: UUID,
+    request: Request,
+    x_admin_secret: str = Header(...),
+) -> dict:
+    """Unfreeze an owner, so background jobs process it again."""
+    return await _set_frozen(owner_id, request, x_admin_secret, frozen=False)
+
+
+async def _set_frozen(
+    owner_id: UUID, request: Request, x_admin_secret: str, *, frozen: bool
+) -> dict:
+    _verify_admin(x_admin_secret)
+
+    from engram.repositories.owner_repo import set_owner_frozen
+
+    try:
+        async with request.app.state.db.acquire() as conn:
+            frozen_at = await set_owner_frozen(conn, owner_id, frozen)
+    except LookupError:
+        raise EngramError("NOT_FOUND", "Owner not found", 404) from None
+    logger.info("owner.frozen" if frozen else "owner.unfrozen", owner_id=str(owner_id))
+    return {"data": {
+        "owner_id": str(owner_id),
+        "frozen_at": frozen_at.isoformat() if frozen_at else None,
+    }}
+
+
 @router.delete("/owners/{owner_id}")
 async def delete_owner_route(
     owner_id: UUID,
