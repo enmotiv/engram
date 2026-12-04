@@ -50,6 +50,10 @@ async def encode_memory(
         {id, salience, updated}     — content exists, metadata merged (upsert=True)
     """
     metadata = metadata or {}
+    # Older clients tag type only inside metadata JSONB. Promote it to the
+    # metadata_type column so type-filtered recall (column pre-filter) finds it.
+    if metadata_type is None and isinstance(metadata.get("type"), str):
+        metadata_type = metadata["type"][:50]
     content_hash = compute_content_hash(content)
 
     with Span(

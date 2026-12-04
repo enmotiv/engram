@@ -597,6 +597,13 @@ async def _fetch_nodes(
     return result
 
 
+def _node_type(node: MemoryNode) -> str | None:
+    """A node's type: the metadata_type column, else legacy metadata["type"]."""
+    if node.metadata_type is not None:
+        return node.metadata_type
+    return node.metadata.get("type")
+
+
 def _apply_post_filter(
     ranked: list[dict],
     nodes_by_id: dict[UUID, MemoryNode],
@@ -616,7 +623,7 @@ def _apply_post_filter(
             n
             for n in ranked
             if n["id"] in nodes_by_id
-            and nodes_by_id[n["id"]].metadata.get("type") == include_type
+            and _node_type(nodes_by_id[n["id"]]) == include_type
         ]
         if tc:
             tc.post_filter = {
@@ -854,17 +861,12 @@ async def recall_memories(
 
         ranked.sort(key=lambda x: x["final_score"], reverse=True)
 
-        # Post-filter — skip JSONB type filter when column pre-filter was active,
-        # because metadata_type (column) is the authoritative discriminator.
-        # Only fall back to JSONB metadata.type when the column pre-filter
-        # couldn't run (e.g., flag disabled or metadata_type not in DB yet).
-        _pre_filtered = (
-            metadata_type is not None
-            and settings.engram_flag_context_retrieval
-        )
+        # Post-filter by type. Vector candidates were already pre-filtered on
+        # the metadata_type column, but nodes reached by spreading activation
+        # were not, so the type filter always runs here.
         filtered = _apply_post_filter(
             ranked, nodes_by_id,
-            include_type=None if _pre_filtered else metadata_type,
+            include_type=metadata_type,
         )
 
         # Min convergence filter
