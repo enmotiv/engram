@@ -2,7 +2,17 @@
 
 Memory infrastructure that takes, classifies, and connects memories.
 
-Engram does **not** merge, summarize, consolidate, create new content, interpret behavior, or infer preferences. It stores memories as-is, embeds them across six perceptual dimensions, and builds a typed edge graph between them.
+Engram stores memories as-is, embeds them across six perceptual dimensions, and builds a typed edge graph between them. Recall scores candidates by convergence across dimensions rather than similarity within one.
+
+Engram does not interpret content, infer anything about the memory's owner, or generate new content. It does perform structural maintenance: similarity-based deduplication of near-identical memories, and LLM-classified typing of edges between existing memories. It never decides what a memory means.
+
+## Status
+
+Engram is an **experimental reference implementation**, maintained on a best-effort basis. Issues and pull requests are welcome, but there is no guaranteed response time and no support commitment. Pin a version if you depend on it.
+
+Several mechanisms are implemented but **off by default** and enabled per mechanism through `ENGRAM_FLAG_*` settings: context-scaffolded retrieval, retrieval-induced forgetting, attractor settling, metaplasticity, STDP sequence learning, and hourly activation decay.
+
+Engram is the open memory substrate. Its author also builds a proprietary interpretive layer on top of it, called Enmotiv. Engram does not depend on Enmotiv, and anyone can build their own layer against the same API.
 
 ## Quick Start
 
@@ -53,3 +63,7 @@ Plugin system for adding routes and background jobs. See [docs/EXTENSIONS.md](do
 ## Contributing
 
 Dev setup, test commands, code style. See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
