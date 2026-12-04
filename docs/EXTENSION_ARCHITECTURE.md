@@ -21,7 +21,7 @@ Edges represent how memories connect, reinforce, and decay over time. This is th
 The `metadata` JSONB column on each memory node holds flags that affect how engram treats the node. This is the per-node control surface.
 
 - **What it stores:** Operational flags and cross-references
-- **Examples:** `pinned` (prevents decay), `trust_level` (affects activation scaling), `enmotiv_id` (foreign key to external system)
+- **Examples:** `pinned` (prevents decay), `trust_level` (affects activation scaling), `external_id` (foreign key to external system; see ENGRAM_META_LOOKUP_KEYS)
 - **Owner:** Written by external systems, read by engram's decay/retrieval logic
 - **Not for:** Domain-specific structured payloads (calories, task status, clinical scores). Those belong in the external system's typed tables.
 
@@ -53,7 +53,7 @@ External systems that define data type extensions follow this pattern:
 Engram memory_nodes:
   content: "Had a large breakfast — eggs, toast, coffee. Felt energized."
   metadata_type: "nutrition_log"
-  metadata: {"enmotiv_id": "abc-123", "trust_level": "emerging"}
+  metadata: {"external_id": "abc-123", "trust_level": "emerging"}
 
 External system's nutrition_entries table:
   engram_memory_id: "..."
@@ -97,7 +97,7 @@ POST /v1/memories
   "content": "Had a large breakfast...",
   "source_type": "observation",
   "metadata_type": "nutrition_log",
-  "metadata": {"enmotiv_id": "abc-123"}
+  "metadata": {"external_id": "abc-123"}
 }
 ```
 

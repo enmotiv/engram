@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 
 from engram.auth import get_owner_id
+from engram.config import settings
 from engram.core.db import tenant_connection
 from engram.core.errors import EngramError
 from engram.models import CreateMemoryRequest, SourceType
@@ -197,8 +198,8 @@ async def patch_memory_by_meta(
 ) -> dict:
     """Find memory by metadata key/value, then merge metadata updates.
 
-    Used by external clients to sync trust_level and enrichment by enmotiv_id
-    without needing to track Engram's internal UUIDs.
+    Lets a client update metadata using its own identifier (any key listed in
+    ENGRAM_META_LOOKUP_KEYS) without tracking Engram's internal UUIDs.
     """
     body = await request.json()
     metadata = body.get("metadata")
@@ -207,7 +208,7 @@ async def patch_memory_by_meta(
     if not metadata and not source_type:
         raise EngramError("INVALID_INPUT", "Nothing to update", 400)
 
-    if meta_key not in ("enmotiv_id", "enmotiv_type"):
+    if meta_key not in settings.meta_lookup_keys_set:
         raise EngramError(
             "INVALID_INPUT",
             f"Lookup by metadata.{meta_key} not supported",
