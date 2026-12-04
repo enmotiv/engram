@@ -5,7 +5,7 @@
 --
 -- Three-layer storage architecture:
 --   1. Graph (edges + STDP) → relationships BETWEEN memories
---   2. JSONB metadata → memory-level flags (pinned, trust_level, enmotiv_id)
+--   2. JSONB metadata → memory-level flags (pinned, client cross-references)
 --   3. metadata_type → discriminator for type-filtered recall
 --
 -- External systems use metadata_type to tag memories by

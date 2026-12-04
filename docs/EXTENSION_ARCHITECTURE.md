@@ -21,7 +21,7 @@ Edges represent how memories connect, reinforce, and decay over time. This is th
 The `metadata` JSONB column on each memory node holds flags that affect how engram treats the node. This is the per-node control surface.
 
 - **What it stores:** Operational flags and cross-references
-- **Examples:** `pinned` (prevents decay), `trust_level` (affects activation scaling), `external_id` (foreign key to external system; see ENGRAM_META_LOOKUP_KEYS)
+- **Examples:** `pinned` (prevents decay), `external_id` (foreign key to external system; see ENGRAM_META_LOOKUP_KEYS)
 - **Owner:** Written by external systems, read by engram's decay/retrieval logic
 - **Not for:** Domain-specific structured payloads (calories, task status, clinical scores). Those belong in the external system's typed tables.
 
@@ -43,7 +43,7 @@ External systems that define data type extensions follow this pattern:
 |------|-------|-----|
 | Memory content + embeddings | Engram `memory_nodes` | Engram's core competency: dimensional encoding + vector search |
 | Edge relationships | Engram `edges` | Engram's nervous system: STDP, spreading activation, decay |
-| Memory-level flags | Engram `metadata` JSONB | Affects how engram treats the node (pinned, trust, cross-refs) |
+| Memory-level flags | Engram `metadata` JSONB | Affects how engram treats the node (pinned, cross-refs) |
 | Extension type tag | Engram `metadata_type` column | Enables type-filtered recall at the vector search level |
 | Structured extension payload | External system's typed tables | Real columns, real constraints, real indexes. SQL integrity. |
 
@@ -53,7 +53,7 @@ External systems that define data type extensions follow this pattern:
 Engram memory_nodes:
   content: "Had a large breakfast — eggs, toast, coffee. Felt energized."
   metadata_type: "nutrition_log"
-  metadata: {"external_id": "abc-123", "trust_level": "emerging"}
+  metadata: {"external_id": "abc-123"}
 
 External system's nutrition_entries table:
   engram_memory_id: "..."

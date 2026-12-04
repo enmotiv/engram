@@ -126,18 +126,6 @@ async def stats_detailed(
         except Exception:
             pass  # Column doesn't exist yet (pre-migration)
 
-        # Trust level breakdown
-        trust_row = await conn.fetch(
-            """SELECT
-              metadata->>'trust_level' AS trust,
-              COUNT(*) AS ct
-            FROM memory_nodes
-            WHERE owner_id = $1 AND is_deleted = FALSE
-            GROUP BY metadata->>'trust_level'
-            ORDER BY ct DESC""",
-            owner_id,
-        )
-
     result = {
         "recall_activity": {
             "total_nodes": row["total_nodes"],
@@ -149,9 +137,6 @@ async def stats_detailed(
             "processed": row["dreamer_processed"],
             "pending": row["dreamer_pending"],
             "edge_count": edge_row["edge_count"],
-        },
-        "trust_levels": {
-            (r["trust"] or "none"): r["ct"] for r in trust_row
         },
     }
 

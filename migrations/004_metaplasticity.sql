@@ -8,10 +8,7 @@
 -- 3. age (older memories have had more time to consolidate)
 -- 4. source_type (corrections are high-value from birth)
 --
--- NOTE: metadata.trust_level is NOT used because client-side trust
--- progression is not guaranteed to sync back to Engram metadata.
--- All Engram memories have their original write-time trust level (usually
--- 'provisional'), which doesn't reflect current trust state.
+-- Client-written metadata is not used: Engram does not interpret it.
 
 ALTER TABLE memory_nodes ADD COLUMN IF NOT EXISTS plasticity float NOT NULL DEFAULT 0.8;
 ALTER TABLE memory_nodes ADD COLUMN IF NOT EXISTS modification_count int NOT NULL DEFAULT 0;
