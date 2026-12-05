@@ -10,7 +10,7 @@ import asyncpg
 import structlog
 
 from engram.config import settings
-from engram.core.db import tenant_connection
+from engram.core.db import set_iterative_scan, tenant_connection
 from engram.core.tracing import RECALL_LATENCY, RECONSOLIDATION_FAILURES, Span, get_trace
 from engram.models import (
     AXES,
@@ -56,10 +56,7 @@ async def _search_axis(
 ) -> tuple[str, list[tuple[UUID, float]]]:
     """Search one vector column on its own connection. Returns (axis, results)."""
     async with tenant_connection(db_pool, owner_id) as conn, conn.transaction():
-        mode = settings.engram_vector_iterative_scan
-        if mode in ("relaxed_order", "strict_order"):
-            # Keep scanning the index until enough rows survive the owner filter.
-            await conn.execute(f"SET LOCAL hnsw.iterative_scan = {mode}")
+        await set_iterative_scan(conn, settings.engram_vector_iterative_scan)
         # metadata_type always triggers filtered search — it's a type
         # discriminator, not a context flag. Other filters are gated
         # behind engram_flag_context_retrieval.

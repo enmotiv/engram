@@ -165,3 +165,85 @@ async def test_crowded_index_returns_own_rows(db_pool):
         async with db_pool.acquire() as conn:
             await conn.execute("DELETE FROM memory_nodes WHERE owner_id = ANY($1)", [mine, theirs])
             await conn.execute("DELETE FROM owners WHERE id = ANY($1)", [mine, theirs])
+
+
+@pytest.mark.parametrize("mode", ["relaxed_order", "strict_order", "off"])
+async def test_dreamer_candidate_search_sets_mode(mode):
+    from engram.services import dreamer
+
+    conn = _fake_conn([])
+    with patch.object(dreamer.settings, "engram_vector_iterative_scan", mode):
+        await dreamer._find_candidates(conn, uuid4(), uuid4(), {ax: [0.0] for ax in dreamer.AXES})
+
+    sets = [c.args[0] for c in conn.execute.await_args_list]
+    assert sets == ([] if mode == "off" else [f"SET LOCAL hnsw.iterative_scan = {mode}"])
+    # every search ran (one semantic + one per axis)
+    assert conn.fetch.await_count == 1 + len(dreamer.AXES)
+
+
+async def test_worker_startup_resolves_mode():
+    from engram.scheduler import worker
+
+    pool = _pool("0.7.4")
+    with patch("engram.migrations.runner.run_migrations", AsyncMock()), \
+            patch("engram.core.db.get_pool", AsyncMock(return_value=pool)), \
+            patch.object(worker.settings, "engram_vector_iterative_scan", "relaxed_order"):
+        await worker.startup({})
+        assert worker.settings.engram_vector_iterative_scan == "off"
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_dreamer_crowded_index_finds_own_candidates(db_pool):
+    """The Dreamer's candidate search has the same crowding guard as recall."""
+    import hashlib
+    import random
+    from contextlib import asynccontextmanager
+
+    from engram.repositories import memory_repo
+    from engram.services import dreamer
+
+    rng = random.Random(11)
+    dims = 1024
+
+    def vec(**weights):
+        v = [rng.gauss(0, 0.01) for _ in range(dims)]
+        for idx, w in weights.items():
+            v[int(idx[1:])] += w
+        return v
+
+    mine, theirs = uuid4(), uuid4()
+    async with db_pool.acquire() as conn:
+        for oid in (mine, theirs):
+            await conn.execute("INSERT INTO owners (id, label) VALUES ($1, $2)", oid, "crowding")
+        # Theirs sit right on the cue; mine are similar enough to be
+        # candidates (cosine ~0.89) but farther away than all of theirs.
+        for owner, n, weights in ((theirs, 200, {"d0": 1.0}), (mine, 5, {"d0": 1.0, "d1": 0.5})):
+            for i in range(n):
+                content = f"{owner}-{i}"
+                await memory_repo.insert_memory(
+                    conn, node_id=uuid4(), owner_id=owner, content=content,
+                    content_hash=hashlib.sha256(content.encode()).hexdigest(),
+                    source_type="observation", session_id=None,
+                    embedding_model="test", embedding_dimensions=dims, salience=0.5,
+                    vectors={ax: vec(**weights) for ax in dreamer.AXES},
+                )
+
+    cue = {ax: vec(d0=1.0) for ax in dreamer.AXES}
+    try:
+        counts = {}
+        for mode in ("off", "relaxed_order"):
+            async with db_pool.acquire() as conn:
+                await conn.execute("SET enable_seqscan = off")
+                await conn.execute("SET enable_sort = off")
+                try:
+                    with patch.object(dreamer.settings, "engram_vector_iterative_scan", mode):
+                        found = await dreamer._find_candidates(conn, uuid4(), mine, cue)
+                finally:
+                    await conn.execute("RESET enable_seqscan")
+                    await conn.execute("RESET enable_sort")
+            counts[mode] = len(found)
+        assert counts == {"off": 0, "relaxed_order": 5}
+    finally:
+        async with db_pool.acquire() as conn:
+            await conn.execute("DELETE FROM memory_nodes WHERE owner_id = ANY($1)", [mine, theirs])
+            await conn.execute("DELETE FROM owners WHERE id = ANY($1)", [mine, theirs])

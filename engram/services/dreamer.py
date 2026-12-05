@@ -9,7 +9,7 @@ import asyncpg
 import structlog
 
 from engram.config import settings
-from engram.core.db import tenant_connection
+from engram.core.db import set_iterative_scan, tenant_connection
 from engram.core.tracing import DREAMER_CYCLE, Span
 from engram.models import AXES
 from engram.repositories import edge_repo, memory_repo
@@ -77,19 +77,28 @@ async def _find_candidates(
     vectors: dict,
 ) -> list[dict]:
     """Find candidate pairs using two search strategies."""
-    # Strategy 1: Content similarity via semantic vector
-    content_rows = await memory_repo.find_by_vector_similarity(
-        conn, owner_id, vectors["semantic"], "semantic",
-        limit=15, exclude_id=memory_id,
-    )
+    async with conn.transaction():
+        # Same index-crowding guard as recall: without it, other owners'
+        # rows can fill the nearest neighbours and leave no candidates.
+        await set_iterative_scan(conn, settings.engram_vector_iterative_scan)
 
-    # Strategy 2: Per-axis similarity
-    axis_candidates: dict[UUID, float] = {}
-    for axis in AXES:
-        rows = await memory_repo.find_by_vector_similarity(
-            conn, owner_id, vectors[axis], axis,
-            limit=5, exclude_id=memory_id,
+        # Strategy 1: Content similarity via semantic vector
+        content_rows = await memory_repo.find_by_vector_similarity(
+            conn, owner_id, vectors["semantic"], "semantic",
+            limit=15, exclude_id=memory_id,
         )
+
+        # Strategy 2: Per-axis similarity
+        axis_rows = {
+            axis: await memory_repo.find_by_vector_similarity(
+                conn, owner_id, vectors[axis], axis,
+                limit=5, exclude_id=memory_id,
+            )
+            for axis in AXES
+        }
+
+    axis_candidates: dict[UUID, float] = {}
+    for rows in axis_rows.values():
         for row in rows:
             nid = row["id"]
             if nid not in axis_candidates:

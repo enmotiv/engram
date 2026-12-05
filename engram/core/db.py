@@ -82,6 +82,16 @@ async def resolve_iterative_scan(pool: asyncpg.Pool, mode: str) -> str:
     return mode if iterative_scan_supported(version) else "off"
 
 
+async def set_iterative_scan(conn: asyncpg.Connection, mode: str) -> None:
+    """Keep scanning the HNSW index until enough rows survive the filters.
+
+    Call inside a transaction: the setting lasts until it ends. "off" leaves
+    the server default.
+    """
+    if mode in ("relaxed_order", "strict_order"):
+        await conn.execute(f"SET LOCAL hnsw.iterative_scan = {mode}")
+
+
 async def validate_vector_dimensions(pool: asyncpg.Pool, expected_dims: int) -> None:
     """Verify DDL vector dimensions match config. Uses schema metadata.
 

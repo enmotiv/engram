@@ -14,11 +14,18 @@ logger = logging.getLogger(__name__)
 
 async def startup(ctx: dict) -> None:
     """Called once when the worker starts. Run migrations + initialize DB pool."""
-    from engram.core.db import get_pool
+    from engram.core.db import get_pool, resolve_iterative_scan
     from engram.migrations.runner import run_migrations
 
     await run_migrations()
     ctx["db_pool"] = await get_pool(settings.database_url)
+    requested = settings.engram_vector_iterative_scan
+    settings.engram_vector_iterative_scan = await resolve_iterative_scan(ctx["db_pool"], requested)
+    if settings.engram_vector_iterative_scan != requested:
+        logger.warning(
+            "dreamer.iterative_scan_unavailable: requested %s, pgvector too old; using off",
+            requested,
+        )
     logger.info("dreamer.worker_started")
 
 
