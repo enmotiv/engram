@@ -21,9 +21,10 @@ from engram.models import (
     RecallResponse,
     SourceType,
     compute_confidence,
+    stored_axes,
 )
 from engram.repositories import edge_repo, memory_repo
-from engram.services.embedding import embed_six_dimensions
+from engram.services.embedding import embed_single, embed_six_dimensions
 from engram.services.reconsolidation import reconsolidate
 
 logger = structlog.get_logger()
@@ -40,6 +41,12 @@ _EDGE_FACTORS: dict[str, float | None] = {
     "structural": 0.4,  # client-managed edges (e.g. entity links)
     "modulatory": None,  # multiplicative, handled separately
 }
+
+
+
+def _min_axes() -> int:
+    """Axes a candidate must match: 2 for six axis convergence, 1 in single mode."""
+    return 1 if settings.engram_embedding_mode == "single" else 2
 
 
 async def _search_axis(
@@ -97,7 +104,8 @@ async def _multi_axis_search(
     source_types: list[str] | None = None,
     metadata_type: str | None = None,
 ) -> dict[UUID, dict]:
-    """Run 6 parallel searches (one connection per axis).
+    """Search each axis the embedding mode stores (six, or one in single
+    mode), one connection per axis.
 
     Returns {node_id: {scores, matched_axes}}.
     """
@@ -117,7 +125,7 @@ async def _multi_axis_search(
                 source_types=source_types,
                 metadata_type=metadata_type,
             )
-            for axis in AXES
+            for axis in stored_axes(settings.engram_embedding_mode)
         ]
         results = await asyncio.gather(*tasks)
 
@@ -204,8 +212,8 @@ async def _score_candidates(
                 if score >= _AXIS_THRESHOLD
             }
             dims_matched = len(strong_scores)
-            if dims_matched < 2:
-                continue  # Need convergence across at least 2 axes
+            if dims_matched < _min_axes():
+                continue  # Six axis mode needs convergence across at least 2 axes
 
             if use_weights:
                 # Weighted convergence: scale each axis score by its weight
@@ -718,8 +726,13 @@ async def recall_memories(
     source_types: list[SourceType] | None = None,
     settle: bool = False,
     sequence_mode: bool = False,
+    cue_vectors: dict[str, list[float]] | None = None,
 ) -> RecallResponse:
-    """Full read path. Returns RecallResponse."""
+    """Full read path. Returns RecallResponse.
+
+    cue_vectors: the cue already embedded for this deployment's mode (e.g. by
+    a benchmark with cached embeddings); skips embedding the cue.
+    """
     with Span(
         "read_path.total",
         component="read_path",
@@ -730,7 +743,11 @@ async def recall_memories(
         with Span(
             "read_path.embed", component="read_path", expected_ms=500
         ):
-            cue_vectors = await embed_six_dimensions(cue)
+            if cue_vectors is None:
+                if settings.engram_embedding_mode == "single":
+                    cue_vectors = await embed_single(cue)
+                else:
+                    cue_vectors = await embed_six_dimensions(cue)
 
         tc = get_trace()
 
@@ -824,7 +841,7 @@ async def recall_memories(
             elif cand:
                 strong = {a: s for a, s in cand["scores"].items() if s >= _AXIS_THRESHOLD}
                 dims_matched = len(strong)
-                if dims_matched >= 2:
+                if dims_matched >= _min_axes():
                     if use_weights:
                         weighted_sum = sum(
                             s * axis_weights.get(a, 1.0) for a, s in strong.items()
@@ -956,10 +973,13 @@ async def recall_memories(
 
         # Confidence from best result
         if top:
-            confidence = compute_confidence({
-                "dims_matched": top[0]["dims_matched"],
-                "convergence_score": top[0]["convergence_score"],
-            })
+            confidence = compute_confidence(
+                {
+                    "dims_matched": top[0]["dims_matched"],
+                    "convergence_score": top[0]["convergence_score"],
+                },
+                single=settings.engram_embedding_mode == "single",
+            )
         else:
             confidence = ConfidenceLevel.LOW
 

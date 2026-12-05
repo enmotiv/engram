@@ -1,4 +1,4 @@
-"""Reconsolidation on recall can be switched off; on by default."""
+"""Reconsolidation on recall is off by default and can be switched on."""
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -8,10 +8,10 @@ from uuid import uuid4
 import pytest
 
 
-def test_reconsolidation_flag_defaults_on():
+def test_reconsolidation_flag_defaults_off():
     from engram.config import Settings
 
-    assert Settings.model_fields["engram_flag_reconsolidation"].default is True
+    assert Settings.model_fields["engram_flag_reconsolidation"].default is False
 
 
 @pytest.mark.parametrize("flag_on", [True, False])

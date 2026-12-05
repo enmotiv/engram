@@ -2,7 +2,7 @@
 
 Memory infrastructure that takes, classifies, and connects memories.
 
-Engram does **not** merge, summarize, consolidate, create new content, interpret behavior, or infer preferences. It stores memories as-is, embeds them across six perceptual dimensions, and builds a typed edge graph between them.
+Engram does **not** merge, summarize, consolidate, create new content, interpret behavior, or infer preferences. It stores memories as-is, embeds them, and builds a typed edge graph between them.
 
 ## Quick Start
 
@@ -36,7 +36,9 @@ curl -X POST http://localhost:8000/v1/recall \
 
 ## Architecture
 
-Engram embeds each memory into six dimensions (temporal, emotional, semantic, sensory, action, procedural), then retrieves by convergence across those dimensions. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+By default Engram stores one embedding per memory and recalls by similarity, then spreads activation over the edge graph. A six-axis mode (temporal, emotional, semantic, sensory, action, procedural, with recall by convergence across axes) is available as an option; in the retrieval benchmark it did not beat one embedding. See [docs/embedding-modes.md](docs/embedding-modes.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+Recall is read-only by default: reconsolidation (strengthening what a recall returns) is off, because in the benchmark it cut retrieval quality by more than half.
 
 ## API Reference
 

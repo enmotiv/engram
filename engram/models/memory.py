@@ -32,6 +32,14 @@ DIMENSION_PREFIXES: dict[str, str] = {
 
 AXES = list(DIMENSION_PREFIXES.keys())
 
+# The column that holds the one embedding in single embedding mode.
+SINGLE_AXIS = "semantic"
+
+
+def stored_axes(mode: str) -> list[str]:
+    """The axes a deployment embeds and searches, for its embedding mode."""
+    return [SINGLE_AXIS] if mode == "single" else list(AXES)
+
 
 # --- Request Models ---
 

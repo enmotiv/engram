@@ -23,11 +23,15 @@ from engram.models.memory import (
     DimensionScores,
     MemoryNode,
     MemoryResponse,
+    SINGLE_AXIS,
+    stored_axes,
 )
 from engram.models.recall import RecallRequest, RecallResponse
 
 __all__ = [
     "AXES",
+    "SINGLE_AXIS",
+    "stored_axes",
     "AxisName",
     "ConfidenceLevel",
     "CreateMemoryRequest",

@@ -1,5 +1,6 @@
 """Application configuration via environment variables."""
 
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -46,8 +47,22 @@ class Settings(BaseSettings):
     engram_flag_metaplasticity: bool = False       # Phase 4: metaplasticity
     engram_flag_stdp: bool = False                 # Phase 5: spike-timing-dependent plasticity
     # Reconsolidation on recall (boost returned memories, strengthen their
-    # co-retrieval edges). On by default; set false to make recall read-only.
-    engram_flag_reconsolidation: bool = True
+    # co-retrieval edges). Off by default: recall is read-only. In the
+    # retrieval benchmark (benchmarks/README.md) it cut evidence in the top 5
+    # from 46.1% to 19.7%, because recall strengthened whatever it had just
+    # returned. Set true to turn it on.
+    engram_flag_reconsolidation: bool = False
+
+    # How memories and cues are embedded.
+    #   single:   one embedding of the text, stored in vec_semantic. The
+    #             default: in the benchmark it matched six axes on evidence in
+    #             the top 5 (46.7% vs 46.1%) and beat it in the top 10 (52.8%
+    #             vs 48.8%), at a sixth of the vector storage.
+    #   six_axis: six prefixed embeddings, one per axis, and recall that
+    #             needs a match on at least two axes.
+    # A deployment uses one mode for all its memories: switching an existing
+    # deployment means re-embedding its memories (see docs/embedding-modes.md).
+    engram_embedding_mode: Literal["single", "six_axis"] = "single"
 
     # How vector search keeps going when the owner/deleted filter removes
     # rows the index returned (pgvector >= 0.8.0). Without it, the index

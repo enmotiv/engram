@@ -11,17 +11,17 @@ import structlog
 from engram.config import settings
 from engram.core.db import tenant_connection
 from engram.core.tracing import WRITE_LATENCY, Span
-from engram.models import AXES, SourceType, compute_content_hash, generate_node_id
+from engram.models import SourceType, compute_content_hash, generate_node_id, stored_axes
 from engram.repositories import memory_repo
-from engram.services.embedding import compute_salience, embed_six_dimensions
+from engram.services.embedding import compute_salience, embed_single, embed_six_dimensions
 
 logger = structlog.get_logger()
 
 
 def _validate_vectors(vectors: dict[str, list[float]]) -> None:
-    """Validate all 6 vectors have correct dimensions and finite values."""
+    """Validate the mode's vectors have correct dimensions and finite values."""
     expected = settings.engram_embedding_dimensions
-    for axis in AXES:
+    for axis in stored_axes(settings.engram_embedding_mode):
         vec = vectors[axis]
         if len(vec) != expected:
             msg = f"Vector {axis} has {len(vec)} dims, expected {expected}"
@@ -93,11 +93,18 @@ async def encode_memory(
 
         # Phase B: embed + salience (no DB connection held)
         with Span("write_path.embed", component="write_path", expected_ms=500):
-            vectors = await embed_six_dimensions(content)
+            if settings.engram_embedding_mode == "single":
+                vectors = await embed_single(content)
+            else:
+                vectors = await embed_six_dimensions(content)
             _validate_vectors(vectors)
 
         with Span("write_path.salience", component="write_path", expected_ms=1):
-            salience = await compute_salience(vectors["emotional"])
+            # Six axis mode compares the emotional vector with the salience
+            # anchor; single mode has one vector for everything.
+            salience = await compute_salience(
+                vectors.get("emotional") or next(iter(vectors.values()))
+            )
 
         # Phase C: insert (fast DB hit)
         node_id = generate_node_id()

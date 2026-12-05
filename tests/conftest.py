@@ -15,6 +15,11 @@ import pytest_asyncio
 MIGRATIONS_DIR = Path(__file__).parent.parent / "migrations"
 TEST_DB_URL = os.environ.get("TEST_DATABASE_URL")
 
+# Most tests exercise six axis embedding, including session-scoped seeding, so
+# that is the suite's mode; single mode tests opt in with the single_mode
+# fixture. Set before engram.config is imported.
+os.environ.setdefault("ENGRAM_EMBEDDING_MODE", "six_axis")
+
 
 # --- Feature flag helpers ---
 
@@ -63,6 +68,31 @@ def disable_flag(monkeypatch):
             if mod and hasattr(mod, "settings"):
                 monkeypatch.setattr(mod.settings, flag_name, False)
     return _disable
+
+
+def _set_setting(monkeypatch, name: str, value) -> None:  # noqa: ANN001
+    """Set a setting on every settings object the services may hold."""
+    import sys
+
+    import engram.config
+    monkeypatch.setattr(engram.config.settings, name, value)
+    for mod_path in [
+        "engram.services.read",
+        "engram.services.write",
+        "engram.services.reconsolidation",
+        "engram.services.dreamer",
+        "engram.repositories.memory_repo",
+        "engram.repositories.edge_repo",
+    ]:
+        mod = sys.modules.get(mod_path)
+        if mod and hasattr(mod, "settings"):
+            monkeypatch.setattr(mod.settings, name, value)
+
+
+@pytest.fixture
+def single_mode(monkeypatch):
+    """Run a test in single embedding mode (the default outside tests)."""
+    _set_setting(monkeypatch, "engram_embedding_mode", "single")
 
 
 # --- Helpers ---

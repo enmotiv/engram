@@ -37,7 +37,8 @@ async def insert_memory(
     metadata_type: str | None = None,
     activation_level: float | None = None,
 ) -> None:
-    """Insert a new memory node with all 6 vectors."""
+    """Insert a new memory node. Axes missing from vectors are stored empty
+    (single embedding mode stores only vec_semantic)."""
     activation = (
         activation_level
         if activation_level is not None
@@ -69,12 +70,12 @@ async def insert_memory(
         embedding_dimensions,
         salience,
         activation,
-        vectors["temporal"],
-        vectors["emotional"],
-        vectors["semantic"],
-        vectors["sensory"],
-        vectors["action"],
-        vectors["procedural"],
+        vectors.get("temporal"),
+        vectors.get("emotional"),
+        vectors.get("semantic"),
+        vectors.get("sensory"),
+        vectors.get("action"),
+        vectors.get("procedural"),
         json.dumps(metadata) if metadata else "{}",
         metadata_type,
     )
@@ -169,6 +170,7 @@ async def find_by_vector_similarity(
             f"SELECT id, content, GREATEST(0.0, 1 - ({col} <=> $1)) AS score "  # noqa: S608
             f"FROM memory_nodes "
             f"WHERE owner_id = $2 AND id != $3 AND is_deleted = FALSE "
+            f"AND {col} IS NOT NULL "
             f"ORDER BY {col} <=> $1 LIMIT $4",
             vector,
             owner_id,
@@ -179,6 +181,7 @@ async def find_by_vector_similarity(
         f"SELECT id, content, GREATEST(0.0, 1 - ({col} <=> $1)) AS score "  # noqa: S608
         f"FROM memory_nodes "
         f"WHERE owner_id = $2 AND is_deleted = FALSE "
+        f"AND {col} IS NOT NULL "
         f"ORDER BY {col} <=> $1 LIMIT $3",
         vector,
         owner_id,
@@ -201,7 +204,7 @@ async def find_by_vector_similarity_filtered(
 ) -> list[asyncpg.Record]:
     """Find memories by vector similarity with optional context filters."""
     col = f"vec_{axis}"
-    conditions = [f"owner_id = $2", "is_deleted = FALSE"]
+    conditions = [f"owner_id = $2", "is_deleted = FALSE", f"{col} IS NOT NULL"]
     params: list = [vector, owner_id]
     idx = 3
 

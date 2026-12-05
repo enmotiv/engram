@@ -8,7 +8,7 @@ import structlog
 from openai import AsyncOpenAI
 
 from engram.config import settings
-from engram.models import AXES, DIMENSION_PREFIXES
+from engram.models import AXES, DIMENSION_PREFIXES, SINGLE_AXIS
 from engram.core.tracing import EMBED_LATENCY, OPENROUTER_ERRORS, Span, get_trace
 from engram.utilities.vectors import cosine_similarity, normalize_l2
 
@@ -104,12 +104,8 @@ def _log_openrouter_call(
     )
 
 
-async def embed_six_dimensions(
-    content: str,
-) -> dict[str, list[float]]:
-    """Embed content into 6 dimensional vectors. One batched API call."""
-    inputs = [prefix + content for prefix in DIMENSION_PREFIXES.values()]
-
+async def _embed_inputs(inputs: list[str]) -> list[list[float]]:
+    """Embed a batch of texts in one API call; L2-normalized, in input order."""
     with Span(
         "embeddings.embed",
         component="embeddings",
@@ -141,11 +137,24 @@ async def embed_six_dimensions(
     if tc:
         tc.embedding_ms = span.duration_ms
 
-    result = {}
-    for i, axis in enumerate(AXES):
-        vec = response.data[i].embedding
-        result[axis] = normalize_l2(vec)
-    return result
+    return [normalize_l2(response.data[i].embedding) for i in range(len(inputs))]
+
+
+async def embed_six_dimensions(
+    content: str,
+) -> dict[str, list[float]]:
+    """Embed content into 6 dimensional vectors. One batched API call."""
+    vecs = await _embed_inputs([prefix + content for prefix in DIMENSION_PREFIXES.values()])
+    return dict(zip(AXES, vecs, strict=True))
+
+
+async def embed_single(content: str) -> dict[str, list[float]]:
+    """Embed content once, with no axis prefix (single embedding mode).
+
+    Returned under the "semantic" axis, the column single mode stores it in.
+    """
+    (vec,) = await _embed_inputs([content])
+    return {SINGLE_AXIS: vec}
 
 
 async def get_salience_anchor() -> list[float]:

@@ -2,6 +2,23 @@
 
 All notable changes to Engram are documented here. This project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Default embedding is now a single vector per memory** (`ENGRAM_EMBEDDING_MODE=single`). Six-axis embedding stays available as `six_axis`. On the LoCoMo retrieval benchmark, one embedding matched six axes on evidence in the top 5 and beat it in the top 10, at a sixth of the vector storage. See [embedding-modes.md](embedding-modes.md).
+- **Reconsolidation is off by default** (`ENGRAM_FLAG_RECONSOLIDATION=false`), so recall is read-only. With it on, recall strengthened whatever it had just returned, and evidence in the top 5 fell from 46.1% to 19.7% on the benchmark.
+- Confidence in single mode comes from the similarity of the top result (high from 0.75, medium from 0.5).
+
+### Added
+
+- Migration 008: the five axis columns other than `vec_semantic` may be empty (single mode stores only `vec_semantic`). Catalog-only change, with a 5 s lock timeout.
+- `recall_memories(..., cue_vectors=...)`: pass a cue already embedded for the deployment's mode.
+
+### Notes
+
+- Attractor settling stays off by default. It needs both `ENGRAM_FLAG_ATTRACTOR=true` and `settle: true` on the recall request; with both on, evidence in the top 5 fell from 46.1% to 20.4% on the benchmark.
+
 ## [1.0.0] - 2026-03-08
 
 ### Added

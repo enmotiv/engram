@@ -66,9 +66,20 @@ def compute_content_hash(content: str) -> str:
 
 def compute_confidence(
     top_result: dict[str, float],
+    *,
+    single: bool = False,
 ) -> ConfidenceLevel:
     dims = top_result.get("dims_matched", 0)
     conv = top_result.get("convergence_score", 0.0)
+    if single:
+        # One embedding: convergence is the cosine similarity itself. Same
+        # bars per axis as six axis mode: high needs an average of 0.75
+        # (3.0 over 4 axes); medium needs a usable match.
+        if conv >= 0.75:
+            return ConfidenceLevel.HIGH
+        if conv >= 0.5:
+            return ConfidenceLevel.MEDIUM
+        return ConfidenceLevel.LOW
     if dims >= 4 and conv >= 3.0:
         return ConfidenceLevel.HIGH
     elif dims >= 2 or conv >= 1.5:

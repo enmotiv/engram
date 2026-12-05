@@ -94,7 +94,7 @@ async def _find_candidates(
                 conn, owner_id, vectors[axis], axis,
                 limit=5, exclude_id=memory_id,
             )
-            for axis in AXES
+            for axis in vectors
         }
 
     axis_candidates: dict[UUID, float] = {}
@@ -253,7 +253,11 @@ async def process_new_memories(
 
     for memory in unprocessed:
         mem_id: UUID = memory["id"]
-        vectors = {axis: memory[f"vec_{axis}"] for axis in AXES}
+        # Only the axes this memory was embedded on (one in single mode).
+        vectors = {
+            axis: memory[f"vec_{axis}"] for axis in AXES
+            if memory[f"vec_{axis}"] is not None
+        }
 
         # Skip if this node already has enough edges
         async with tenant_connection(db_pool, owner_id) as conn:
