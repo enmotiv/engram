@@ -869,10 +869,17 @@ async def recall_memories(
             metadata_type is not None
             and settings.engram_flag_context_retrieval
         )
-        filtered = _apply_post_filter(
-            ranked, nodes_by_id,
-            include_type=None if _pre_filtered else metadata_type,
-        )
+        if _pre_filtered:
+            # The caller asked for this type and the column filter chose it,
+            # so the global exclude list (meant for untyped recalls) must not
+            # drop it. Spread neighbours of other types are still left out.
+            filtered = [
+                n for n in ranked
+                if n["id"] in nodes_by_id
+                and nodes_by_id[n["id"]].metadata_type == metadata_type
+            ]
+        else:
+            filtered = _apply_post_filter(ranked, nodes_by_id, include_type=metadata_type)
 
         # Min convergence filter
         if min_convergence > 0.0:
