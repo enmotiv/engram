@@ -1,5 +1,7 @@
 """Application configuration via environment variables."""
 
+from urllib.parse import urlparse
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +16,14 @@ class Settings(BaseSettings):
     engram_embedding_model: str = "openai/text-embedding-3-small"
     engram_embedding_dimensions: int = 1024
     engram_llm_model: str = "openai/gpt-4o-mini"
+
+    # Provider routing on OpenRouter. By default, prompts and embedding
+    # inputs go only to zero-data-retention endpoints that do not collect
+    # data, and a request fails rather than falling back to another endpoint.
+    # Sent only when openrouter_base_url points at OpenRouter.
+    engram_provider_zdr: bool = True
+    engram_provider_data_collection: str = "deny"
+    engram_provider_allow_fallbacks: bool = False
     database_url: str
     redis_url: str = "redis://localhost:6379/0"
     engram_api_port: int = 8000
@@ -35,6 +45,18 @@ class Settings(BaseSettings):
     engram_flag_attractor: bool = False            # Phase 3: attractor dynamics
     engram_flag_metaplasticity: bool = False       # Phase 4: metaplasticity
     engram_flag_stdp: bool = False                 # Phase 5: spike-timing-dependent plasticity
+
+    @property
+    def provider_preferences(self) -> dict | None:
+        """OpenRouter `provider` block, or None for other OpenAI-compatible APIs."""
+        host = urlparse(self.openrouter_base_url).hostname or ""
+        if not host.endswith("openrouter.ai"):
+            return None
+        return {
+            "zdr": self.engram_provider_zdr,
+            "data_collection": self.engram_provider_data_collection,
+            "allow_fallbacks": self.engram_provider_allow_fallbacks,
+        }
 
     @property
     def exclude_tags_set(self) -> set[str]:
