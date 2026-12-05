@@ -55,7 +55,11 @@ async def _search_axis(
     metadata_type: str | None = None,
 ) -> tuple[str, list[tuple[UUID, float]]]:
     """Search one vector column on its own connection. Returns (axis, results)."""
-    async with tenant_connection(db_pool, owner_id) as conn:
+    async with tenant_connection(db_pool, owner_id) as conn, conn.transaction():
+        mode = settings.engram_vector_iterative_scan
+        if mode in ("relaxed_order", "strict_order"):
+            # Keep scanning the index until enough rows survive the owner filter.
+            await conn.execute(f"SET LOCAL hnsw.iterative_scan = {mode}")
         # metadata_type always triggers filtered search — it's a type
         # discriminator, not a context flag. Other filters are gated
         # behind engram_flag_context_retrieval.
@@ -135,6 +139,12 @@ async def _multi_axis_search(
 
     if tc:
         tc.unique_candidates = len(candidates)
+    logger.info(
+        "read_path.candidates",
+        unique=len(candidates),
+        per_axis={axis: len(axis_results) for axis, axis_results in results},
+        filtered=metadata_type is not None,
+    )
 
     return candidates
 

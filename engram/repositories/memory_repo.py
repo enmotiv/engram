@@ -148,6 +148,12 @@ async def upsert_metadata(
     return _parse_count(result) > 0
 
 
+def _by_score(rows: list[asyncpg.Record]) -> list[asyncpg.Record]:
+    """Order by similarity. Iterative index scans in relaxed_order mode may
+    return rows slightly out of distance order."""
+    return sorted(rows, key=lambda r: r["score"], reverse=True)
+
+
 async def find_by_vector_similarity(
     conn: asyncpg.Connection,
     owner_id: UUID,
@@ -159,7 +165,7 @@ async def find_by_vector_similarity(
     """Find memories by vector similarity on a given axis."""
     col = f"vec_{axis}"
     if exclude_id is not None:
-        return await conn.fetch(
+        return _by_score(await conn.fetch(
             f"SELECT id, content, GREATEST(0.0, 1 - ({col} <=> $1)) AS score "  # noqa: S608
             f"FROM memory_nodes "
             f"WHERE owner_id = $2 AND id != $3 AND is_deleted = FALSE "
@@ -168,8 +174,8 @@ async def find_by_vector_similarity(
             owner_id,
             exclude_id,
             limit,
-        )
-    return await conn.fetch(
+        ))
+    return _by_score(await conn.fetch(
         f"SELECT id, content, GREATEST(0.0, 1 - ({col} <=> $1)) AS score "  # noqa: S608
         f"FROM memory_nodes "
         f"WHERE owner_id = $2 AND is_deleted = FALSE "
@@ -177,7 +183,7 @@ async def find_by_vector_similarity(
         vector,
         owner_id,
         limit,
-    )
+    ))
 
 
 async def find_by_vector_similarity_filtered(
@@ -225,13 +231,13 @@ async def find_by_vector_similarity_filtered(
     params.append(limit)
     where = " AND ".join(conditions)
 
-    return await conn.fetch(
+    return _by_score(await conn.fetch(
         f"SELECT id, content, GREATEST(0.0, 1 - ({col} <=> $1)) AS score "  # noqa: S608
         f"FROM memory_nodes "
         f"WHERE {where} "
         f"ORDER BY {col} <=> $1 LIMIT ${idx}",
         *params,
-    )
+    ))
 
 
 async def fetch_activation_and_content(

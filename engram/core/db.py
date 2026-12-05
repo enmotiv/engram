@@ -50,6 +50,38 @@ async def tenant_connection(
                 await conn.execute("RESET app.owner_id")
 
 
+ITERATIVE_SCAN_MODES = ("relaxed_order", "strict_order", "off")
+_MIN_ITERATIVE_SCAN_VERSION = (0, 8, 0)
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    parts = []
+    for p in version.split("."):
+        digits = "".join(ch for ch in p if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def iterative_scan_supported(pgvector_version: str | None) -> bool:
+    """pgvector added hnsw.iterative_scan in 0.8.0."""
+    if not pgvector_version:
+        return False
+    return _version_tuple(pgvector_version) >= _MIN_ITERATIVE_SCAN_VERSION
+
+
+async def resolve_iterative_scan(pool: asyncpg.Pool, mode: str) -> str:
+    """Return the iterative scan mode to use, or "off" if unsupported."""
+    if mode not in ITERATIVE_SCAN_MODES:
+        raise ValueError(f"engram_vector_iterative_scan must be one of {ITERATIVE_SCAN_MODES}")
+    if mode == "off":
+        return mode
+    async with pool.acquire() as conn:
+        version = await conn.fetchval(
+            "SELECT extversion FROM pg_extension WHERE extname = 'vector'"
+        )
+    return mode if iterative_scan_supported(version) else "off"
+
+
 async def validate_vector_dimensions(pool: asyncpg.Pool, expected_dims: int) -> None:
     """Verify DDL vector dimensions match config. Uses schema metadata.
 

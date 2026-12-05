@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     # co-retrieval edges). On by default; set false to make recall read-only.
     engram_flag_reconsolidation: bool = True
 
+    # How vector search keeps going when the owner/deleted filter removes
+    # rows the index returned (pgvector >= 0.8.0). Without it, the index
+    # returns its nearest ef_search rows across all owners and the filter
+    # runs afterwards, so a cue that lands near another owner's memories can
+    # come back empty. One of: relaxed_order, strict_order, off.
+    engram_vector_iterative_scan: str = "relaxed_order"
+
     @property
     def provider_preferences(self) -> dict | None:
         """OpenRouter `provider` block, or None for other OpenAI-compatible APIs."""

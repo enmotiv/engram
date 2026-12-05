@@ -10,7 +10,12 @@ from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from engram.config import settings
-from engram.core.db import close_pool, get_pool, validate_vector_dimensions
+from engram.core.db import (
+    close_pool,
+    get_pool,
+    resolve_iterative_scan,
+    validate_vector_dimensions,
+)
 from engram.core.middleware import CorrelationMiddleware, register_error_handlers
 from engram.core.tracing import add_log_level, inject_context
 
@@ -40,6 +45,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("lifespan.validate_dimensions")
     await validate_vector_dimensions(app.state.db, settings.engram_embedding_dimensions)
     logger.info("lifespan.dimensions_ok")
+    requested = settings.engram_vector_iterative_scan
+    settings.engram_vector_iterative_scan = await resolve_iterative_scan(app.state.db, requested)
+    if settings.engram_vector_iterative_scan != requested:
+        logger.warning("lifespan.iterative_scan_unavailable", requested=requested,
+                       detail="pgvector < 0.8.0; vector search falls back to a plain index scan")
+    else:
+        logger.info("lifespan.iterative_scan", mode=requested)
 
     # Redis for auth cache (optional — degrades gracefully if unavailable)
     app.state.redis = None
