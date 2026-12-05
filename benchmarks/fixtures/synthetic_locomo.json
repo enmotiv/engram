@@ -1,0 +1,108 @@
+[
+ {
+  "sample_id": "synth-conv-1",
+  "conversation": {
+   "speaker_a": "Alex",
+   "speaker_b": "Sam",
+   "session_1_date_time": "10:00 am on 3 January, 2024",
+   "session_1": [
+    {
+     "speaker": "Alex",
+     "dia_id": "D1:1",
+     "text": "Hi Sam! I just joined a pottery class at the community centre."
+    },
+    {
+     "speaker": "Sam",
+     "dia_id": "D1:2",
+     "text": "That sounds fun. What are you making first in the pottery class?"
+    },
+    {
+     "speaker": "Alex",
+     "dia_id": "D1:3",
+     "text": "A set of blue mugs for my sister's birthday in March."
+    }
+   ],
+   "session_2_date_time": "7:30 pm on 20 January, 2024",
+   "session_2": [
+    {
+     "speaker": "Sam",
+     "dia_id": "D2:1",
+     "text": "I adopted a rescue dog named Pepper last weekend."
+    },
+    {
+     "speaker": "Alex",
+     "dia_id": "D2:2",
+     "text": "Congratulations! What breed is Pepper?"
+    },
+    {
+     "speaker": "Sam",
+     "dia_id": "D2:3",
+     "text": "Pepper is a beagle mix and loves long walks by the river.",
+     "img_url": "http://example.invalid/pepper.jpg",
+     "blip_caption": "a small dog sitting on grass"
+    }
+   ],
+   "session_3_date_time": "2:15 pm on 2 March, 2024",
+   "session_3": [
+    {
+     "speaker": "Alex",
+     "dia_id": "D3:1",
+     "text": "The blue mugs came out of the kiln yesterday and they look great."
+    },
+    {
+     "speaker": "Sam",
+     "dia_id": "D3:2",
+     "text": "Your sister will love the mugs. Pepper and I started agility training."
+    },
+    {
+     "speaker": "Alex",
+     "dia_id": "D3:3",
+     "text": "Agility training with a beagle sounds like a lot of running."
+    }
+   ]
+  },
+  "qa": [
+   {
+    "question": "What is Alex making in the pottery class?",
+    "answer": "Blue mugs",
+    "evidence": [
+     "D1:3"
+    ],
+    "category": 4
+   },
+   {
+    "question": "What is the name of Sam's dog?",
+    "answer": "Pepper",
+    "evidence": [
+     "D2:1"
+    ],
+    "category": 4
+   },
+   {
+    "question": "When did the mugs come out of the kiln?",
+    "answer": "1 March 2024",
+    "evidence": [
+     "D3:1"
+    ],
+    "category": 2
+   },
+   {
+    "question": "What activities does Sam do with Pepper?",
+    "answer": "Long walks by the river and agility training",
+    "evidence": [
+     "D2:3",
+     "D3:2"
+    ],
+    "category": 1
+   },
+   {
+    "question": "What breed is Alex's dog?",
+    "adversarial_answer": "A beagle mix",
+    "evidence": [
+     "D2:3"
+    ],
+    "category": 5
+   }
+  ]
+ }
+]

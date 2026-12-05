@@ -19,11 +19,11 @@ from engram.models.edge import EdgeResponse
 from engram.models.memory import (
     AXES,
     DIMENSION_PREFIXES,
+    SINGLE_AXIS,
     CreateMemoryRequest,
     DimensionScores,
     MemoryNode,
     MemoryResponse,
-    SINGLE_AXIS,
     stored_axes,
 )
 from engram.models.recall import RecallRequest, RecallResponse

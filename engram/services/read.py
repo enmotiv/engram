@@ -516,7 +516,11 @@ async def _spreading_activation(
 
     activation_map: dict[UUID, float] = {s["id"]: s["adjusted"] for s in seeds}
 
-    if not seed_ids or not all_matched_axes:
+    if (
+        not seed_ids
+        or not all_matched_axes
+        or not settings.engram_flag_spreading_activation
+    ):
         return activation_map, []
 
     all_edge_rows: list = []

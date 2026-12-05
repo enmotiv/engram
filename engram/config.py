@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     engram_flag_attractor: bool = False            # Phase 3: attractor dynamics
     engram_flag_metaplasticity: bool = False       # Phase 4: metaplasticity
     engram_flag_stdp: bool = False                 # Phase 5: spike-timing-dependent plasticity
+    # Core mechanisms, on by default. Each can be switched off, e.g. for
+    # ablation studies (benchmarks/).
+    # Spreading activation: recall propagates activation over edges (2 hops).
+    engram_flag_spreading_activation: bool = True
+    # Weekly decay of stale edge weights and monthly pruning of weak edges.
+    engram_flag_edge_decay: bool = True
+
     # Reconsolidation on recall (boost returned memories, strengthen their
     # co-retrieval edges). Off by default: recall is read-only. In the
     # retrieval benchmark (benchmarks/README.md) it cut evidence in the top 5
@@ -55,9 +62,10 @@ class Settings(BaseSettings):
 
     # How memories and cues are embedded.
     #   single:   one embedding of the text, stored in vec_semantic. The
-    #             default: in the benchmark it matched six axes on evidence in
-    #             the top 5 (46.7% vs 46.1%) and beat it in the top 10 (52.8%
-    #             vs 48.8%), at a sixth of the vector storage.
+    #             default: in the retrieval benchmark it found evidence in the
+    #             top 5 for 50.2% of questions (six axes: 46.1%) and 56.4% of
+    #             evidence turns in the top 10 (six axes: 48.8%), at a sixth
+    #             of the vector storage (docs/embedding-modes.md).
     #   six_axis: six prefixed embeddings, one per axis, and recall that
     #             needs a match on at least two axes.
     # A deployment uses one mode for all its memories: switching an existing

@@ -11,9 +11,18 @@ import structlog
 from engram.config import settings
 from engram.core.db import tenant_connection
 from engram.core.tracing import WRITE_LATENCY, Span
-from engram.models import SourceType, compute_content_hash, generate_node_id, stored_axes
+from engram.models import (
+    SourceType,
+    compute_content_hash,
+    generate_node_id,
+    stored_axes,
+)
 from engram.repositories import memory_repo
-from engram.services.embedding import compute_salience, embed_single, embed_six_dimensions
+from engram.services.embedding import (
+    compute_salience,
+    embed_single,
+    embed_six_dimensions,
+)
 
 logger = structlog.get_logger()
 

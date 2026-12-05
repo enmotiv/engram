@@ -144,7 +144,8 @@ async def embed_six_dimensions(
     content: str,
 ) -> dict[str, list[float]]:
     """Embed content into 6 dimensional vectors. One batched API call."""
-    vecs = await _embed_inputs([prefix + content for prefix in DIMENSION_PREFIXES.values()])
+    inputs = [prefix + content for prefix in DIMENSION_PREFIXES.values()]
+    vecs = await _embed_inputs(inputs)
     return dict(zip(AXES, vecs, strict=True))
 
 

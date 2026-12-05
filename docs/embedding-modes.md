@@ -15,21 +15,34 @@ from 0.75, medium from 0.5).
 
 ## Why single is the default
 
-On the LoCoMo retrieval benchmark (10 conversations, about 2,000 questions,
-reconsolidation off; see `benchmarks/README.md`), with the evidence turn
-counted as found if it is among the results:
+On the LoCoMo retrieval benchmark (10 conversations, 1,982 questions with
+evidence; reconsolidation off; harness and method in `benchmarks/`). "Top 5":
+questions with at least one evidence turn among the first 5 results. "Top
+10": share of all evidence turns among the first 10.
 
 | | Top 5 | Top 10 |
 |---|---|---|
-| One embedding | 46.7% | 52.8% |
+| Single mode (Engram, one embedding) | 50.2% | 56.4% |
+| Plain cosine on one embedding, no Engram scoring | 46.7% | 52.8% |
 | Six axes | 46.1% | 48.8% |
-| Six axes, searching only the axis matching the question type | 42.4% | 47.0% |
+| Six axes, ranked by the axis matching the question type | 42.4% | 47.0% |
 | Six axes, that axis weighted ×3 | 46.1% | 48.5% |
 
-By question type, six axes did better in the top 5 on temporal questions
-(66.4% vs 58.9%) but tied in the top 10 (67.2% each): they ranked time
-evidence higher without finding anything one embedding missed. One embedding
-led on single-hop, multi-hop, open-domain and adversarial questions.
+Question by question in the top 5, single mode did better than six axes on
+165 questions and worse on 83.
+
+By LoCoMo category (top 5 / top 10):
+
+| | Single mode | Six axes |
+|---|---|---|
+| Single-hop | 58.5 / 68.1 | 53.9 / 61.1 |
+| Multi-hop | 40.8 / 31.8 | 36.5 / 25.9 |
+| Temporal | 63.2 / 71.8 | 66.4 / 67.2 |
+| Open-domain | 31.5 / 30.6 | 25.0 / 28.5 |
+| Adversarial | 35.0 / 44.3 | 27.1 / 30.9 |
+
+Six axes ranked time evidence higher in the top 5, but single mode found
+more of it in the top 10.
 
 Six axes cost six embedding inputs per memory and per cue, six vector
 columns and six vector indexes. They remain available for anyone who wants to

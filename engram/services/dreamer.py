@@ -371,7 +371,12 @@ async def decay_edge_weights(
     db_pool: asyncpg.Pool,
     owner_id: UUID,
 ) -> int:
-    """Decay edges not co-activated in 30 days. Returns count."""
+    """Decay edges not co-activated in 30 days. Returns count.
+
+    No-op when ENGRAM_FLAG_EDGE_DECAY is false.
+    """
+    if not settings.engram_flag_edge_decay:
+        return 0
     async with tenant_connection(db_pool, owner_id) as conn:
         count = await edge_repo.decay_weights(conn, owner_id)
     logger.info(
@@ -467,7 +472,12 @@ async def prune_edges(
     db_pool: asyncpg.Pool,
     owner_id: UUID,
 ) -> int:
-    """Delete edges with weight < 0.15. Returns count."""
+    """Delete edges with weight < 0.15. Returns count.
+
+    No-op when ENGRAM_FLAG_EDGE_DECAY is false.
+    """
+    if not settings.engram_flag_edge_decay:
+        return 0
     async with tenant_connection(db_pool, owner_id) as conn:
         count = await edge_repo.prune_weak(conn, owner_id)
     logger.info("dreamer.prune_complete", component="dreamer", pruned=count)

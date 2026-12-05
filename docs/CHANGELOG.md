@@ -6,7 +6,7 @@ All notable changes to Engram are documented here. This project uses [Semantic V
 
 ### Changed
 
-- **Default embedding is now a single vector per memory** (`ENGRAM_EMBEDDING_MODE=single`). Six-axis embedding stays available as `six_axis`. On the LoCoMo retrieval benchmark, one embedding matched six axes on evidence in the top 5 and beat it in the top 10, at a sixth of the vector storage. See [embedding-modes.md](embedding-modes.md).
+- **Default embedding is now a single vector per memory** (`ENGRAM_EMBEDDING_MODE=single`). Six-axis embedding stays available as `six_axis`. On the LoCoMo retrieval benchmark, single mode found evidence in the top 5 for 50.2% of questions (six axes: 46.1%) and 56.4% of evidence turns in the top 10 (six axes: 48.8%), at a sixth of the vector storage. See [embedding-modes.md](embedding-modes.md).
 - **Reconsolidation is off by default** (`ENGRAM_FLAG_RECONSOLIDATION=false`), so recall is read-only. With it on, recall strengthened whatever it had just returned, and evidence in the top 5 fell from 46.1% to 19.7% on the benchmark.
 - Confidence in single mode comes from the similarity of the top result (high from 0.75, medium from 0.5).
 

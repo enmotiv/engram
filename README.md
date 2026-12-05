@@ -36,7 +36,7 @@ curl -X POST http://localhost:8000/v1/recall \
 
 ## Architecture
 
-By default Engram stores one embedding per memory and recalls by similarity, then spreads activation over the edge graph. A six-axis mode (temporal, emotional, semantic, sensory, action, procedural, with recall by convergence across axes) is available as an option; in the retrieval benchmark it did not beat one embedding. See [docs/embedding-modes.md](docs/embedding-modes.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+By default Engram stores one embedding per memory and recalls by similarity, then spreads activation over the edge graph. A six-axis mode (temporal, emotional, semantic, sensory, action, procedural, with recall by convergence across axes) is available as an option; in the retrieval benchmark it retrieved less evidence than one embedding. See [docs/embedding-modes.md](docs/embedding-modes.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Recall is read-only by default: reconsolidation (strengthening what a recall returns) is off, because in the benchmark it cut retrieval quality by more than half.
 

@@ -1,0 +1,160 @@
+[
+ {
+  "question_id": "synth_q1",
+  "question_type": "single-session-user",
+  "question": "What colour did I paint the garden shed?",
+  "answer": "Dark green",
+  "question_date": "2024/03/10 (Sun) 18:00",
+  "haystack_session_ids": [
+   "s_garden",
+   "s_bike",
+   "s_cook"
+  ],
+  "haystack_dates": [
+   "2024/02/01 (Thu) 09:15",
+   "2024/02/14 (Wed) 20:30",
+   "2024/03/02 (Sat) 12:00"
+  ],
+  "haystack_sessions": [
+   [
+    {
+     "role": "user",
+     "content": "I spent the weekend fixing up the garden shed and painted the garden shed dark green.",
+     "has_answer": true
+    },
+    {
+     "role": "assistant",
+     "content": "Dark green sounds great for a garden shed. Did you use exterior paint?"
+    },
+    {
+     "role": "user",
+     "content": "Yes, exterior paint with two coats, and I replaced the shed door hinges too."
+    }
+   ],
+   [
+    {
+     "role": "user",
+     "content": "My bike chain keeps slipping when I climb hills on the commute."
+    },
+    {
+     "role": "assistant",
+     "content": "A slipping chain often means a worn chain or cassette. How old is the chain?"
+    },
+    {
+     "role": "user",
+     "content": "The chain is about three years old, so I will replace the chain this week."
+    }
+   ],
+   [
+    {
+     "role": "user",
+     "content": "I am trying a new lentil soup recipe with smoked paprika tonight."
+    },
+    {
+     "role": "assistant",
+     "content": "Smoked paprika works well with lentils. Add it near the end."
+    },
+    {
+     "role": "user",
+     "content": "I also want to bake rye bread on Sunday to go with the soup."
+    }
+   ]
+  ],
+  "answer_session_ids": [
+   "s_garden"
+  ]
+ },
+ {
+  "question_id": "synth_q2",
+  "question_type": "multi-session",
+  "question": "Which two parts did I replace on my bike and shed?",
+  "answer": "The bike chain and the shed door hinges",
+  "question_date": "2024/03/10 (Sun) 18:05",
+  "haystack_session_ids": [
+   "s_garden",
+   "s_bike",
+   "s_travel"
+  ],
+  "haystack_dates": [
+   "2024/02/01 (Thu) 09:15",
+   "2024/02/14 (Wed) 20:30",
+   "2024/02/20 (Tue) 08:00"
+  ],
+  "haystack_sessions": [
+   [
+    {
+     "role": "user",
+     "content": "I spent the weekend fixing up the garden shed and painted the garden shed dark green."
+    },
+    {
+     "role": "assistant",
+     "content": "Dark green sounds great for a garden shed. Did you use exterior paint?"
+    },
+    {
+     "role": "user",
+     "content": "Yes, exterior paint with two coats, and I replaced the shed door hinges too.",
+     "has_answer": true
+    }
+   ],
+   [
+    {
+     "role": "user",
+     "content": "My bike chain keeps slipping when I climb hills on the commute."
+    },
+    {
+     "role": "assistant",
+     "content": "A slipping chain often means a worn chain or cassette. How old is the chain?"
+    },
+    {
+     "role": "user",
+     "content": "The chain is about three years old, so I will replace the bike chain this week.",
+     "has_answer": true
+    }
+   ],
+   [
+    {
+     "role": "user",
+     "content": "I booked a train trip to the coast for the first week of April."
+    },
+    {
+     "role": "assistant",
+     "content": "A coastal train trip in April should be lovely. Where are you staying?"
+    },
+    {
+     "role": "user",
+     "content": "A small guesthouse near the harbour, close to the lighthouse."
+    }
+   ]
+  ],
+  "answer_session_ids": [
+   "s_garden",
+   "s_bike"
+  ]
+ },
+ {
+  "question_id": "synth_q3_abs",
+  "question_type": "single-session-user",
+  "question": "What is the name of my piano teacher?",
+  "answer": "You did not mention a piano teacher.",
+  "question_date": "2024/03/10 (Sun) 18:10",
+  "haystack_session_ids": [
+   "s_cook"
+  ],
+  "haystack_dates": [
+   "2024/03/02 (Sat) 12:00"
+  ],
+  "haystack_sessions": [
+   [
+    {
+     "role": "user",
+     "content": "I am trying a new lentil soup recipe with smoked paprika tonight."
+    },
+    {
+     "role": "assistant",
+     "content": "Smoked paprika works well with lentils. Add it near the end."
+    }
+   ]
+  ],
+  "answer_session_ids": []
+ }
+]
