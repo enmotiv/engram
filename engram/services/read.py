@@ -963,8 +963,9 @@ async def recall_memories(
                     )
                 )
 
-        # Reconsolidation: boost nodes, strengthen co-retrieval edges
-        if top:
+        # Reconsolidation: boost nodes, strengthen co-retrieval edges.
+        # Off when ENGRAM_FLAG_RECONSOLIDATION=false: recall then changes nothing.
+        if top and settings.engram_flag_reconsolidation:
             with Span(
                 "read_path.reconsolidate",
                 component="read_path",

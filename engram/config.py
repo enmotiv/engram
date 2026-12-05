@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     engram_flag_attractor: bool = False            # Phase 3: attractor dynamics
     engram_flag_metaplasticity: bool = False       # Phase 4: metaplasticity
     engram_flag_stdp: bool = False                 # Phase 5: spike-timing-dependent plasticity
+    # Reconsolidation on recall (boost returned memories, strengthen their
+    # co-retrieval edges). On by default; set false to make recall read-only.
+    engram_flag_reconsolidation: bool = True
 
     @property
     def provider_preferences(self) -> dict | None:
