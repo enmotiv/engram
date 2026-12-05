@@ -12,7 +12,7 @@ from engram.auth import get_owner_id
 from engram.config import settings
 from engram.core.db import tenant_connection
 from engram.core.errors import EngramError
-from engram.models import CreateMemoryRequest, SourceType
+from engram.models import CreateMemoryRequest, HardDeleteRequest, SourceType
 from engram.repositories import memory_repo
 from engram.services.write import encode_memory
 
@@ -280,8 +280,16 @@ async def delete_memory(
     memory_id: UUID,
     request: Request,
     owner_id: UUID = Depends(get_owner_id),  # noqa: B008
+    hard: bool = Query(default=False),
 ) -> dict:
+    """Soft-delete a memory, or with ?hard=true delete it permanently."""
     db = request.app.state.db
+    if hard:
+        result = await _hard_delete(db, [memory_id], owner_id)
+        if not result.pop("deleted_ids"):
+            raise EngramError("NOT_FOUND", "Memory not found", 404)
+        return {"data": {"id": str(memory_id), "deleted": True, **result}}
+
     async with tenant_connection(db, owner_id) as conn:
         count = await memory_repo.soft_delete(conn, memory_id, owner_id)
 
@@ -289,6 +297,44 @@ async def delete_memory(
         raise EngramError("NOT_FOUND", "Memory not found", 404)
 
     return {"data": {"id": str(memory_id), "deleted": True}}
+
+
+# --- POST /v1/memories/hard-delete ---
+
+
+@router.post("/memories/hard-delete")
+async def hard_delete_memories(
+    body: HardDeleteRequest,
+    request: Request,
+    owner_id: UUID = Depends(get_owner_id),  # noqa: B008
+) -> dict:
+    """Permanently delete up to HARD_DELETE_BATCH_MAX memories in one transaction.
+
+    Ids that aren't the key owner's memories are listed in not_found and
+    left alone.
+    """
+    requested = list(dict.fromkeys(body.ids))
+    result = await _hard_delete(request.app.state.db, requested, owner_id)
+    deleted = set(result.pop("deleted_ids"))
+    return {"data": {
+        **result,
+        "deleted_ids": [str(i) for i in requested if i in deleted],
+        "not_found": [str(i) for i in requested if i not in deleted],
+    }}
+
+
+async def _hard_delete(db, ids: list[UUID], owner_id: UUID) -> dict:  # noqa: ANN001
+    """Run a hard delete in one transaction. Frozen owners are not exempt:
+    freezing stops background jobs, not explicit requests."""
+    async with tenant_connection(db, owner_id) as conn, conn.transaction():
+        result = await memory_repo.hard_delete_nodes(conn, ids, owner_id)
+    logger.info(
+        "memory.hard_deleted",
+        nodes=result["deleted_nodes"],
+        edges=result["deleted_edges"],
+        derivations=result["deleted_derivations"],
+    )
+    return result
 
 
 # --- Helpers ---

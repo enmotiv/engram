@@ -36,6 +36,13 @@ AXES = list(DIMENSION_PREFIXES.keys())
 # --- Request Models ---
 
 
+HARD_DELETE_BATCH_MAX = 500
+
+
+class HardDeleteRequest(BaseModel):
+    ids: list[UUID] = Field(..., min_length=1, max_length=HARD_DELETE_BATCH_MAX)
+
+
 class CreateMemoryRequest(BaseModel):
     content: str = Field(..., max_length=4096, min_length=1)
     source_type: SourceType

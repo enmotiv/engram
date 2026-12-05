@@ -60,6 +60,7 @@ Integration tests are automatically skipped if `TEST_DATABASE_URL` is not set.
 | `test_write_path.py` | Create, duplicate detection, CRUD operations |
 | `test_read_path.py` | Recall, trace mode, filtering, response structure |
 | `test_tenant_isolation.py` | Cross-owner access prevention |
+| `test_hard_delete.py` | Permanent delete by memory: rows removed, counts, owner scoping |
 | `test_dreamer.py` | Edge classification, decay, dedup, pruning |
 | `test_reconsolidation.py` | Activation boost on read |
 | `test_security.py` | Auth, injection, rate limiting, error safety |

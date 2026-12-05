@@ -153,7 +153,14 @@ curl "http://localhost:8000/v1/memories?limit=10&source_type=conversation" \
 
 ## DELETE /v1/memories/{id}
 
-Soft-delete a memory.
+Soft-delete a memory: it stops appearing in reads and recall, but its row and
+edges stay. Add `?hard=true` to delete it permanently.
+
+### Query Parameters
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| hard | boolean | false | Delete permanently, in one transaction: the memory, every edge where it is the source or the target, and its provenance rows (the owners it was recorded as derived from) |
 
 ### Response (200)
 
@@ -166,14 +173,71 @@ Soft-delete a memory.
 }
 ```
 
+With `?hard=true`:
+
+```json
+{
+  "data": {
+    "id": "01912345-...",
+    "deleted": true,
+    "deleted_nodes": 1,
+    "deleted_edges": 4,
+    "deleted_derivations": 2
+  }
+}
+```
+
+Hard delete applies only to the key owner's own memories, tenant-scoped keys
+included. It also applies to memories that were already soft-deleted, and to
+frozen owners (freezing stops background jobs, not explicit requests).
+Provenance records source owners, not source memories, so deleting a memory
+never changes another memory's provenance.
+
 ### Errors
 
-- **404** `NOT_FOUND` — Memory does not exist or already deleted
+- **404** `NOT_FOUND` — Memory does not exist or is not the key owner's. Without `hard`, also when already soft-deleted
 
 ```bash
 curl -X DELETE http://localhost:8000/v1/memories/01912345-6789-7abc-def0-123456789abc \
   -H "Authorization: Bearer YOUR_KEY"
+
+curl -X DELETE "http://localhost:8000/v1/memories/01912345-6789-7abc-def0-123456789abc?hard=true" \
+  -H "Authorization: Bearer YOUR_KEY"
 ```
+
+---
+
+## POST /v1/memories/hard-delete
+
+Permanently delete up to 500 memories in one transaction, as `DELETE
+/v1/memories/{id}?hard=true` does for one. Ids that are not the key owner's
+memories are listed in `not_found` and left alone.
+
+### Request
+
+```json
+{ "ids": ["01912345-...", "01912346-..."] }
+```
+
+### Response (200)
+
+```json
+{
+  "data": {
+    "deleted_nodes": 1,
+    "deleted_edges": 3,
+    "deleted_derivations": 0,
+    "deleted_ids": ["01912345-..."],
+    "not_found": ["01912346-..."]
+  }
+}
+```
+
+An edge between two deleted memories is counted once.
+
+### Errors
+
+- **400** `INVALID_INPUT` — `ids` empty or longer than 500
 
 ---
 

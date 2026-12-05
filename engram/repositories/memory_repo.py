@@ -408,6 +408,57 @@ async def soft_delete(
     return _parse_count(result)
 
 
+async def hard_delete_nodes(
+    conn: asyncpg.Connection,
+    node_ids: list[UUID],
+    owner_id: UUID,
+) -> dict:
+    """Permanently delete nodes, their edges, and their provenance rows.
+
+    Must run inside a transaction. Only the owner's own nodes are touched;
+    soft-deleted nodes are included, so a soft delete can be made permanent.
+    The provenance rows removed are those recording which owners a deleted
+    node was derived from. Provenance names source owners, never source
+    nodes, so no other node's provenance refers to a deleted node.
+
+    Returns counts and the ids that were deleted.
+    """
+    ids = list(dict.fromkeys(node_ids))
+    # Lock the rows first, so concurrent edge writes to them wait for us.
+    found = [r["id"] for r in await conn.fetch(
+        "SELECT id FROM memory_nodes "
+        "WHERE owner_id = $1 AND id = ANY($2::uuid[]) FOR UPDATE",
+        owner_id, ids,
+    )]
+    if not found:
+        return {
+            "deleted_ids": [],
+            "deleted_nodes": 0,
+            "deleted_edges": 0,
+            "deleted_derivations": 0,
+        }
+    edges = _parse_count(await conn.execute(
+        "DELETE FROM edges WHERE owner_id = $1 "
+        "AND (source_id = ANY($2::uuid[]) OR target_id = ANY($2::uuid[]))",
+        owner_id, found,
+    ))
+    derivations = _parse_count(await conn.execute(
+        "DELETE FROM derivations "
+        "WHERE owner_id = $1 AND derived_node_id = ANY($2::uuid[])",
+        owner_id, found,
+    ))
+    nodes = _parse_count(await conn.execute(
+        "DELETE FROM memory_nodes WHERE owner_id = $1 AND id = ANY($2::uuid[])",
+        owner_id, found,
+    ))
+    return {
+        "deleted_ids": found,
+        "deleted_nodes": nodes,
+        "deleted_edges": edges,
+        "deleted_derivations": derivations,
+    }
+
+
 async def decay_activations(
     conn: asyncpg.Connection,
     owner_id: UUID,
