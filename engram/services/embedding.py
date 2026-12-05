@@ -15,6 +15,12 @@ from engram.utilities.vectors import cosine_similarity, normalize_l2
 logger = structlog.get_logger()
 
 
+def _provider_body() -> dict | None:
+    """Provider routing preferences for every request (see config)."""
+    prefs = settings.provider_preferences
+    return {"provider": prefs} if prefs else None
+
+
 # --- Embedding Provider Interface ---
 
 
@@ -45,6 +51,7 @@ class OpenRouterEmbedding:
             input=texts,
             dimensions=settings.engram_embedding_dimensions,
             encoding_format="float",
+            extra_body=_provider_body(),
         )
         response = raw.parse()
         return [item.embedding for item in response.data]
@@ -115,6 +122,7 @@ async def embed_six_dimensions(
                 input=inputs,
                 dimensions=settings.engram_embedding_dimensions,
                 encoding_format="float",
+                extra_body=_provider_body(),
             )
         except Exception as exc:
             _record_openrouter_error(exc)
@@ -159,6 +167,7 @@ async def get_salience_anchor() -> list[float]:
                     ],
                     dimensions=settings.engram_embedding_dimensions,
                     encoding_format="float",
+                    extra_body=_provider_body(),
                 )
             except Exception as exc:
                 _record_openrouter_error(exc)
@@ -187,6 +196,7 @@ async def llm_classify(prompt: str) -> str:
                 model=settings.engram_llm_model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.0,
+                extra_body=_provider_body(),
             )
         except Exception as exc:
             _record_openrouter_error(exc)
