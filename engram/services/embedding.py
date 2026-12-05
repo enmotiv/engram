@@ -184,8 +184,14 @@ async def compute_salience(emotional_vector: list[float]) -> float:
     return min(1.0, max(0.1, similarity))
 
 
+class LinkClassificationDisabled(RuntimeError):
+    """Raised when a classification call is made while the switch is off."""
+
+
 async def llm_classify(prompt: str) -> str:
     """Send a classification prompt to the LLM. Returns raw text."""
+    if not settings.engram_flag_link_classification:
+        raise LinkClassificationDisabled("ENGRAM_FLAG_LINK_CLASSIFICATION is false")
     with Span(
         "embeddings.llm_classify",
         component="embeddings",

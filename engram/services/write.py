@@ -160,6 +160,8 @@ async def encode_memory(
 
 async def _enqueue_classification(owner_id: str) -> None:
     """Enqueue Dreamer classification for this owner. Fire-and-forget."""
+    if not settings.engram_flag_link_classification:
+        return
     try:
         from arq import create_pool
 

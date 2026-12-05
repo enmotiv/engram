@@ -235,6 +235,9 @@ async def process_new_memories(
         "candidates_evaluated": 0,
         "edges_created": 0,
     }
+    if not settings.engram_flag_link_classification:
+        stats["skipped"] = "link classification off"
+        return stats
 
     # Fetch unprocessed memories (with vectors for candidate search)
     async with tenant_connection(db_pool, owner_id) as conn:

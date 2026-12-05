@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     engram_flag_metaplasticity: bool = False       # Phase 4: metaplasticity
     engram_flag_stdp: bool = False                 # Phase 5: spike-timing-dependent plasticity
 
+    # Link classification: the Dreamer asks the LLM to classify pairs of
+    # similar memories and creates typed edges from the answers. On by
+    # default. When false, no memory text is sent to the LLM: nothing is
+    # enqueued on write and the classification jobs do nothing. Embeddings
+    # are unaffected.
+    engram_flag_link_classification: bool = True
+
     @property
     def provider_preferences(self) -> dict | None:
         """OpenRouter `provider` block, or None for other OpenAI-compatible APIs."""
