@@ -21,6 +21,7 @@ from engram.models.memory import (
     DIMENSION_PREFIXES,
     CreateMemoryRequest,
     DimensionScores,
+    HardDeleteRequest,
     MemoryNode,
     MemoryResponse,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "EdgeResponse",
     "EdgeType",
     "ErrorResponse",
+    "HardDeleteRequest",
     "MemoryNode",
     "MemoryResponse",
     "RecallRequest",

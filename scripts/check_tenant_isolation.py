@@ -4,6 +4,7 @@ Destructive: point it only at an empty, throwaway database. It needs three
 connection strings to that database:
 
   CHECK_OWNER_DSN  a NON-superuser role that owns the database (runs migrations)
+                   and has CREATEROLE (it creates the app role)
   CHECK_APP_DSN    a NON-superuser, NOBYPASSRLS role (the app); created by the
                    script via scripts/create_app_role.sql with password "app"
   CHECK_SUPER_DSN  a superuser, used only to inspect results
@@ -322,6 +323,39 @@ async def main():
             check("derived node kept, other provenance kept", row["derived"] == 1 and row["d_left"] == 1, dict(row))
             r = await post("/v1/recall", {"cue": "x"}, keys[u1])
             check("deleted owner's key rejected", r.status_code == 401, str(r.status_code))
+
+            # Hard delete by node, as the app role (RLS applies)
+            r = await post("/v1/memories", {"content": "S note", "source_type": "observation"}, hs)
+            s_note = uuid.UUID(r.json()["data"]["id"])
+            set_principal(None)
+            async with tenant_connection(db, s_id) as c:
+                await c.execute(
+                    "insert into edges (id, owner_id, source_id, target_id, edge_type, axis) "
+                    "values (gen_random_uuid(), $1, $2, $3, 'associative', 'semantic')",
+                    s_id, uuid.UUID(derived), s_note)
+            u2_node = uuid.UUID(r2.json()["data"]["id"])
+            r = await cl.delete(f"/v1/memories/{derived}?hard=true", headers=keys[u2])
+            check("hard delete of another owner's node is 404", r.status_code == 404, str(r.status_code))
+            r = await cl.delete(f"/v1/memories/{u2_node}?hard=true", headers=hs)
+            check("tenant key can't hard-delete another owner's node", r.status_code == 404, str(r.status_code))
+            r = await post(f"/v1/admin/owners/{s_id}/freeze", {}, admin)
+            check("freeze owner", r.status_code == 200, r.text[:100])
+            r = await cl.delete(f"/v1/memories/{derived}?hard=true", headers=hs)
+            d = r.json().get("data", {})
+            check("hard delete on a frozen owner",
+                  r.status_code == 200 and d.get("deleted_nodes") == 1
+                  and d.get("deleted_edges") == 1 and d.get("deleted_derivations") == 1, r.text[:200])
+            await post(f"/v1/admin/owners/{s_id}/unfreeze", {}, admin)
+            row = await su.fetchrow(
+                "select (select count(*) from memory_nodes where id=$1) n, "
+                "(select count(*) from edges where source_id=$1 or target_id=$1) e, "
+                "(select count(*) from derivations where derived_node_id=$1) d, "
+                "(select count(*) from memory_nodes where id=$2) kept_note, "
+                "(select count(*) from memory_nodes where id=$3) kept_u2",
+                uuid.UUID(derived), s_note, u2_node)
+            check("hard delete leaves no node, edge or provenance rows",
+                  row["n"] == 0 and row["e"] == 0 and row["d"] == 0, dict(row))
+            check("hard delete leaves other nodes", row["kept_note"] == 1 and row["kept_u2"] == 1, dict(row))
 
         # --- 4. Worker paths and fail-closed --------------------------------
         set_principal(None)

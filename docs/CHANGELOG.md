@@ -18,6 +18,10 @@ All notable changes to Engram are documented here. This project uses [Semantic V
 - Frozen owners (migration 010): `POST /v1/admin/owners/{id}/freeze` and
   `/unfreeze`. Background jobs skip frozen owners, so an owner's data can be
   kept as an archive.
+- Hard delete by memory: `DELETE /v1/memories/{id}?hard=true` and
+  `POST /v1/memories/hard-delete` (up to 500 ids). Removes the memory, its
+  edges and its provenance rows in one transaction; the key owner's memories
+  only. Soft delete stays the default.
 
 ### Changed
 - `ENGRAM_RETRIEVAL_EXCLUDE_TAGS` is empty in `.env.example` and
