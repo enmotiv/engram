@@ -16,6 +16,72 @@ MIGRATIONS_DIR = Path(__file__).parent.parent / "migrations"
 TEST_DB_URL = os.environ.get("TEST_DATABASE_URL")
 
 
+# --- No outbound network ---
+
+
+class NetworkBlockedError(RuntimeError):
+    """A test tried to reach a host other than this machine."""
+
+
+_LOCAL_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost"}
+
+
+def _is_local(host) -> bool:
+    import ipaddress
+
+    if host is None or host in ("", b""):
+        return True  # wildcard bind / unspecified
+    if isinstance(host, bytes):
+        host = host.decode(errors="replace")
+    host = host.split("%", 1)[0].strip("[]").lower()
+    if host in _LOCAL_NAMES:
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def block_outbound_network():
+    """Refuse every connection that isn't to localhost or a unix socket.
+
+    Holds regardless of environment (e.g. a real provider key): name lookups
+    and connects to any other host raise NetworkBlockedError naming it.
+    """
+    import socket
+
+    real_getaddrinfo = socket.getaddrinfo
+    real_connect = socket.socket.connect
+    real_connect_ex = socket.socket.connect_ex
+
+    def _check_address(sock, address) -> None:
+        if sock.family == getattr(socket, "AF_UNIX", object()):
+            return
+        host = address[0] if isinstance(address, tuple) else address
+        if not _is_local(host):
+            raise NetworkBlockedError(f"tests may not connect to {host!r} (only localhost)")
+
+    def guarded_getaddrinfo(host, *args, **kwargs):
+        if not _is_local(host):
+            raise NetworkBlockedError(f"tests may not resolve or reach {host!r} (only localhost)")
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    def guarded_connect(self, address):
+        _check_address(self, address)
+        return real_connect(self, address)
+
+    def guarded_connect_ex(self, address):
+        _check_address(self, address)
+        return real_connect_ex(self, address)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(socket, "getaddrinfo", guarded_getaddrinfo)
+        mp.setattr(socket.socket, "connect", guarded_connect)
+        mp.setattr(socket.socket, "connect_ex", guarded_connect_ex)
+        yield
+
+
 # --- Feature flag helpers ---
 
 
@@ -285,7 +351,12 @@ async def client(db_pool):
 
 @pytest_asyncio.fixture(scope="session")
 async def seeded_memories(db_pool, owner_a):
-    """Seed 5 memories for owner A. Returns list of node ID strings."""
+    """Seed 5 memories for owner A. Returns list of node ID strings.
+
+    Session-scoped, so the function-scoped mock_embeddings fixture isn't
+    active here: patch the embedder for the duration of the seeding.
+    """
+    from engram.models import SourceType
     from engram.write_path import encode_memory
 
     contents = [
@@ -293,15 +364,20 @@ async def seeded_memories(db_pool, owner_a):
         "Meeting with team at 3pm on Fridays",
         "Favorite programming language is Python",
         "Lives in San Francisco, California",
-        "Allergic to shellfish, avoid seafood restaurants",
+        "Prefers window seats on long train journeys",
     ]
 
     owner_id, _ = owner_a
     ids = []
-    for content in contents:
-        result = await encode_memory(
-            db_pool, owner_id, content, "conversation"
-        )
-        if "id" in result:
-            ids.append(result["id"])
+    with (
+        patch("engram.services.write.embed_six_dimensions", side_effect=_mock_embed_fn()),
+        patch("engram.services.write.compute_salience", AsyncMock(return_value=0.5)),
+    ):
+        for content in contents:
+            result = await encode_memory(
+                db_pool, owner_id, content, SourceType.CONVERSATION
+            )
+            if "id" in result:
+                ids.append(result["id"])
+    assert len(ids) == len(contents), "seeding failed"
     return ids
