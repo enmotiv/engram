@@ -10,8 +10,10 @@ deployment with `ENGRAM_EMBEDDING_MODE`.
 
 Everything else is the same in both modes: filters, type exclusions, typed
 recall, spreading activation, the Dreamer's link classification, and
-confidence levels (in single mode, from the top result's similarity: high
-from 0.75, medium from 0.5).
+confidence levels. In single mode confidence comes from the top result's
+similarity: high from 0.75, medium from 0.5. These thresholds are
+provisional, carried over from six-axis mode, and will be calibrated against
+confirm/reject judgments of recalls.
 
 ## Why single is the default
 

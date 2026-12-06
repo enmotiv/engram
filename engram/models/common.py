@@ -72,9 +72,10 @@ def compute_confidence(
     dims = top_result.get("dims_matched", 0)
     conv = top_result.get("convergence_score", 0.0)
     if single:
-        # One embedding: convergence is the cosine similarity itself. Same
-        # bars per axis as six axis mode: high needs an average of 0.75
-        # (3.0 over 4 axes); medium needs a usable match.
+        # One embedding: convergence is the cosine similarity itself.
+        # Provisional thresholds, carried over from six axis mode (high needs
+        # an average of 0.75 per axis there: 3.0 over 4 axes). To be
+        # calibrated against users' confirm/reject judgments of recalls.
         if conv >= 0.75:
             return ConfidenceLevel.HIGH
         if conv >= 0.5:
